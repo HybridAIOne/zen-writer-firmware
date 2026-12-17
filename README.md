@@ -17,6 +17,26 @@ also backed up to your online library, where you can read and download them.
 > The device's menus and the keyboard layout are German for now (QWERTZ with umlauts, ß, €).
 > Contributions for other languages and layouts are welcome.
 
+## About Hermes 3000
+
+[Hermes 3000](https://hermes3000.ai) is a writing platform for books: novels, non-fiction, memoirs
+and seminars, in seven languages. It covers the way from the first idea to the printed book: a
+structure with chapters, characters and places, an editor with optional AI help for writing and
+revising, analyses of style and tension, typesetting for print and the steps
+to publishing on Books on Demand or Amazon KDP. A provenance record shows which parts of a book
+were typed by you and which came from the AI.
+
+The ZEN-Writer is the quiet end of it: a device for the hours when you only want to write. Paired
+with your Hermes account, it
+
+- backs up everything you write on it to your online library,
+- lets you continue a chapter of any of your Hermes books: the end of the chapter appears at the top
+  of the page, and what you type is added as a new section,
+- counts as typed text in the provenance record, since it has no clipboard,
+- and a ZEN-Writer book can become a full Hermes book at any time, with the editor and AI.
+
+You do not need Hermes to write on the ZEN-Writer, but the two are made for each other.
+
 ## Supported boards
 
 | Board | Display | Controls | Power |
