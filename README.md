@@ -1,230 +1,208 @@
-# ZEN-Writer – Hermes 3000 auf E-Paper
+# ZEN-Writer
 
-Ein ablenkungsfreies Schreibgerät: eine Bluetooth-Tastatur, ein E-Paper-Display, sonst nichts.
-Die Firmware läuft auf dem **Elecrow CrowPanel ESP32 5.79″ E-Paper** und zeigt, solange keine
-Tastatur verbunden ist, eine Demo (Splash-Screen mit Hermes-3000-Logo, dann wird in ein
-aufgeschlagenes Buch getippt).
+A distraction-free typewriter on e-paper: a Bluetooth keyboard, an e-paper display and nothing
+else. No browser, no apps, no notifications. Switch it on and you are back in your last text.
 
-## Hardware
+The ZEN-Writer is made by [Hermes 3000](https://hermes3000.ai). This repository is its
+firmware. It runs on ready-made ESP32-S3 e-paper boards, so you can build one yourself without
+soldering:
 
-| | |
-|---|---|
-| Board | Elecrow CrowPanel ESP32 E-Paper HMI 5.79″ |
-| Chip | ESP32-S3 (8 MB Flash, 8 MB PSRAM), USB-Seriell über CH340 |
-| Display | 792 × 272 px, schwarz/weiß, zwei SSD1683-Controller (Master/Slave) |
-| Display-Pins | SCK 12, MOSI 11, CS 45, DC 46, RST 47, BUSY 48, Display-Strom GPIO 7 (HIGH) |
-| Sonstiges | Power-LED GPIO 41, Tasten: Menü 2, Zurück 1, Drehrad 4/5/6 |
+- **Build guide and parts:** <https://hermes3000.ai/zen-writer/build>
+- **Manual:** <https://hermes3000.ai/zen-writer/guide>
+- **One-click install in the browser (Chrome/Edge, USB):** <https://hermes3000.ai/zen-writer/install>
 
-## Tastatur
+Writing works fully offline and needs no account. With Wi-Fi and a free account the texts are
+also backed up to your online library, where you can read and download them.
 
-Der ESP32-S3 kann nur **Bluetooth Low Energy (BLE)**, kein klassisches Bluetooth. Viele
-Tastaturen mit „Bluetooth 5.0“ sind trotzdem klassisch und funktionieren nicht; Tastaturen mit
-2,4-GHz-USB-Empfänger (z. B. Logitech Unifying) ebenfalls nicht. Im Datenblatt muss
-ausdrücklich „Bluetooth Low Energy“ stehen.
+> The device's menus and the keyboard layout are German for now (QWERTZ with umlauts, ß, €).
+> Contributions for other languages and layouts are welcome.
 
-**Getestet** (Stand 2026-12-08):
+## Supported boards
 
-| Tastatur | Koppeln | Format der Tasten-Reports |
+| Board | Display | Controls | Power |
+|---|---|---|---|
+| Elecrow CrowPanel ESP32 5.79″ E-Paper | 792 × 272 px, two SSD1683 | 5 buttons incl. dial | USB-C, optional LiPo |
+| Seeed reTerminal E1001 | 7.5″, 800 × 480 px, UC8179 | 3 buttons | built-in 2,000 mAh battery |
+| LilyGo T5 4.7″ E-Paper S3 | 4.7″, 960 × 540 px (234 ppi), ED047TC1 | 1 button | USB-C, optional LiPo |
+
+All three use an ESP32-S3 with PSRAM, and every release covers all three. Pick the right board
+when you install: an image for another board installs without complaint and leaves the display
+blank.
+
+## Keyboard
+
+The ESP32-S3 only speaks **Bluetooth Low Energy (BLE)**, not classic Bluetooth. Many keyboards
+labelled "Bluetooth 5.0" are classic Bluetooth and do not work, nor do keyboards with a 2.4 GHz
+USB receiver. The data sheet has to say "Bluetooth Low Energy".
+
+**Tested:**
+
+| Keyboard | Pairing | Report format |
 |---|---|---|
-| Logitech Signature K650 | Kanaltaste halten, Code eintippen | 7 Byte (ohne reserviertes Byte) |
-| Logitech Pebble Keys 2 (K380s) | Kanaltaste 1–3 drei Sekunden halten, Code eintippen | 8 Byte |
-| Cherry MX-LP 2.1 Compact Wireless | Fn + Bluetooth-Kanaltaste drei Sekunden, kein Code | N-Key-Rollover-Bitmaske, 20 Byte (ab 0.3.4) |
+| Logitech Signature K650 | hold the channel key, type the code | 7 bytes (no reserved byte) |
+| Logitech Pebble Keys 2 (K380s) | hold channel key 1–3 for three seconds, type the code | 8 bytes |
+| Cherry MX-LP 2.1 Compact Wireless | Fn + Bluetooth channel key for three seconds, no code | N-key rollover bitmap, 20 bytes (0.3.4+) |
 
-Jeder Kanal einer Mehrkanal-Tastatur hat eine eigene BLE-Adresse. Ein Kanal, der an ein
-anderes Gerät gekoppelt ist, wird gefunden, verbindet sich aber nicht („connect/pair failed“).
-Reports, die die Firmware nicht versteht, stehen als „ble: ignored report len=…“ im seriellen Log.
+**Pairing:** put the keyboard into pairing mode. The ZEN-Writer keeps scanning and connects to the
+first keyboard it finds. If the keyboard asks for a code, type the number shown on the display and
+press Enter. Afterwards it reconnects on its own. Each channel of a multi-channel keyboard has its
+own BLE address; a channel paired with another device is found but does not connect. Reports the
+firmware does not understand appear as `ble: ignored report len=…` in the serial log, which is the
+starting point for supporting another keyboard.
 
-**Koppeln:** Tastatur in den Pairing-Modus versetzen – das Board sucht ständig und verbindet
-sich mit der ersten Tastatur, die es findet. Fragt die Tastatur nach einem Code, die Zahl aus
-der Statuszeile („Pairing-Code: …“) eintippen und Enter drücken. Danach verbindet sie sich
-automatisch wieder.
+## Using it
 
-## Strom sparen (reTerminal E1001)
+- Arrow keys, Home/End, Page Up/Down, Delete, Backspace; held keys repeat.
+- **Ctrl/Cmd + S** saves at once; otherwise the text is saved 3 s after the last keystroke
+  (internal flash, up to about 300,000 characters per text).
+- **Esc** (or the menu button) opens the menu: continue writing, new text, the texts of the current
+  book, books, rename, online library, Wi-Fi, refresh the screen, software updates, demo mode.
+- On boards with few buttons (reTerminal, LilyGo) every menu list ends with a "back" entry. On the
+  LilyGo a short press moves to the next entry and a long press chooses it (in the editor it opens
+  the menu).
+- **Factory reset:** hold the menu button while switching on, then confirm on the device. This clears
+  the keyboard pairing, Wi-Fi and the online connection; the texts stay.
 
-Nach 15 Minuten ohne Tastendruck speichert der ZEN-Writer, gleicht ein letztes Mal mit Hermes
-ab, schreibt „Schläft – zum Weiterschreiben eine Taste oben am Gerät drücken“ unten auf die
-Seite und geht in den Tiefschlaf. Das E-Paper behält sein Bild ohne Strom. Eine der drei
-Tasten oben weckt ihn; er startet ohne Splash direkt im Text, die Tastatur verbindet sich nach
-einem Tastendruck wieder. Eine Bluetooth-Taste kann ihn nicht wecken (Bluetooth ist im
-Tiefschlaf aus). Er schläft auch am Netzteil – ob USB angeschlossen ist, erkennt die Firmware
-nicht zuverlässig.
+**Power saving** (reTerminal E1001, LilyGo T5): after 15 minutes without a keystroke the
+ZEN-Writer saves, syncs one last time, says so at the bottom of the page and goes into deep sleep.
+E-paper keeps its image without power. A button on the device wakes it, straight into the text.
+A key on the Bluetooth keyboard cannot wake it (Bluetooth is off in deep sleep). The CrowPanel does
+not sleep; it usually runs on a power supply.
 
-Ohne verbundene Tastatur sucht Bluetooth die erste Minute fast durchgehend, danach ein Viertel
-der Zeit. Das CrowPanel schläft nicht (meist am Netzteil). Testbuild mit kürzerer Pause:
-`PLATFORMIO_BUILD_FLAGS="-DSLEEP_AFTER_S=60" .venv/bin/pio run -e reterminal_e1001`. Die
-Akkuspannung steht jede Minute im seriellen Log (`battery: … mV`).
+**Dictation** (reTerminal E1001, the board with a microphone): off by default. Once switched on in
+the menu, `/diktat` + Enter in a text dictates sentence by sentence through the online service
+(OpenAI Whisper); the menu says so before you switch it on. Enter stops, Esc discards.
 
-## Als Geschenk: ein Gruß beim ersten Einschalten
+## Online library (optional)
 
-Ein ZEN-Writer, der verschenkt wird, kann beim ersten Einschalten einen Gruß zeigen:
-Überschrift, ein paar Zeilen und auf Wunsch ein Foto (gerastert, links). Eine beliebige
-Taste, auch eine Gerätetaste, führt weiter zum Koppeln bzw. Schreiben. Aufgespielt wird
-per USB mit `tools/gift.py`; der Text liegt zusätzlich als Brief in der Bibliothek.
+With Wi-Fi and a free account at [hermes3000.ai/zen-writer](https://hermes3000.ai/zen-writer), books
+and texts are backed up. You can read them there, download them as text, Word or PDF, and delete
+them. ZEN-Writer books are free, and Hermes runs **no AI** on them, not even in the background.
 
-```
-.venv/bin/python tools/gift.py --title "Zum 60. Geburtstag" --text-file gruss.txt \
-    --letter-title "Für Ulrich" --image foto.jpg --crop 0,650,1450,2162 --gamma 1.5 --reboot
-.venv/bin/python tools/gift.py --preview vorschau.png --image foto.jpg --gamma 1.5   # nur ansehen
-.venv/bin/python tools/gift.py --arm --reboot   # beim nächsten Start wieder zeigen
-```
+1. Sign in at **hermes3000.ai/zen-writer** with your e-mail address (a link by mail, no password).
+2. Click **"Connect ZEN-Writer"**. A code such as `K7MQ-42PX` appears (valid for 10 minutes).
+3. On the device: **Esc → Hermes-Ablage → Code eingeben**, type the code, Enter.
 
-Gruß und Foto sind Dateien im Gerätespeicher, nicht Teil der Firmware: Updates über WLAN
-behalten sie. **Werkseinstellungen schalten den Gruß wieder scharf**, so geht das Gerät
-nach dem Testen wie neu aus der Hand. Helle Gesichter rastern zu Weiß: `--gamma 1.5`
-dunkelt die Mitteltöne ab, `--crop` schneidet auf die Gesichter zu.
+Syncing happens in writing pauses (after 8 s) and only for changed texts; without Wi-Fi the device
+just keeps writing and catches up later. A text edited online is never overwritten: the device's
+version is added as a new text "… (ZEN-Writer)".
 
-## Bedienung
+The connection is TLS, checked against the Let's Encrypt root certificates in `include/root_ca.h`.
+The device holds a revocable 90-day token that it renews daily; you can disconnect it online at any
+time.
 
-- Tastaturbelegung: deutsch (QWERTZ), inkl. Umlaute, ß, € und @ – per AltGr (PC) oder
-  Option (Mac)
-- Pfeiltasten, Pos1/Ende, Bild auf/ab, Entf, Rücktaste; gehaltene Tasten wiederholen sich
-- **Strg/Cmd + S** speichert sofort; ansonsten wird 3 s nach der letzten Eingabe automatisch
-  gespeichert (interner Flash, bis ca. 300.000 Zeichen pro Text – der Text liegt im PSRAM)
-Beim Einschalten zeigt der ZEN-Writer kurz den Splash-Screen und springt dann direkt in den
-zuletzt geöffneten Text. Beim allerersten Start (noch keine Tastatur gekoppelt) erklärt ein
-Willkommensbildschirm das Koppeln.
+**Updates over Wi-Fi:** connected devices fetch new firmware themselves: a check at start (after 30 s
+idle) and every 6 hours, installed only after 5 minutes without a keystroke, MD5-verified, then a
+restart. Only a newer version is installed.
 
-- **Esc** – oder die **MENU**-Taste am Gerät – öffnet das Menü (Pfeiltasten/Drehrad + Enter/Drücken,
-  Esc/EXIT zurück):
-  - **Weiterschreiben**, **Neuer Text**
-  - **Texte in „…“** – alle Texte des aktuellen Buchs; Entf löscht einen Text vom Gerät
-  - **Bücher** – Buch wechseln oder **Neues Buch** anlegen
-  - **Text umbenennen**
-  - **Hermes-Ablage** – mit einem Hermes-Konto verbinden, jetzt abgleichen, Verbindung trennen
-  - **WLAN** – Netz suchen und Passwort eingeben
-  - **Bildschirm auffrischen** (volle Aktualisierung gegen Geisterbilder)
-  - **Software** – Version, nach Updates suchen, Update installieren
-  - **Vorführmodus** – die Demo (Splash, Tippen ins Buch); beliebige Taste beendet sie
-- **Werkseinstellungen:** MENU beim Einschalten 2 s halten, dann Drehrad drücken – löscht
-  Tastatur-Kopplung, WLAN und Hermes-Verbindung, die Texte bleiben
+## Gift mode: a greeting on first start
 
-Zum Entwickeln ohne Tastatur: Text, der über die serielle Schnittstelle (115200 Baud) gesendet
-wird, landet ebenfalls im Editor und beendet die Demo. Esc öffnet das Menü, Strg+P/Strg+N
-bewegen darin hoch/runter, Strg+D löscht.
-
-## Hermes-Ablage
-
-Bücher und Texte des Geräts werden – sobald WLAN und ein Hermes-Konto verbunden sind – in
-[Hermes 3000](https://hermes3000.ai/zen-writer) gesichert: jedes Buch ein Hermes-Buch, jeder Text
-ein Kapitel. Dort kann man sie lesen, als Text/Word/PDF herunterladen und löschen. ZEN-Writer-
-Bücher kosten nichts, und Hermes setzt auf ihnen **keine KI** ein (auch nicht im Hintergrund).
-
-1. Auf **hermes3000.ai/zen-writer** mit der E-Mail-Adresse anmelden (Link per Mail, kein Passwort).
-2. **„ZEN-Writer verbinden“** klicken – ein Code wie `K7MQ-42PX` erscheint (10 Minuten gültig).
-3. Am Gerät: **Esc → Hermes-Ablage → Code eingeben**, Code tippen, Enter.
-
-Abgeglichen wird automatisch in Schreibpausen (nach 8 s), immer nur geänderte Texte; ohne WLAN
-schreibt das Gerät einfach weiter und holt es später nach. Ein im Web gelöschter Text kommt nur
-wieder, wenn man auf dem Gerät weiter darin schreibt. Wurde ein Text in Hermes bearbeitet, wird
-er nie überschrieben: die Fassung vom Gerät kommt als neuer Text „… (ZEN-Writer)“ dazu.
-
-### Updates über WLAN
-
-Gekoppelte Geräte holen neue Firmware selbst von Hermes: Prüfung beim Start (nach 30 s Leerlauf)
-und alle 6 Stunden, Installation erst nach 5 Minuten ohne Tastendruck, MD5-geprüft, danach
-Neustart. Veröffentlichen:
+A ZEN-Writer given as a present can show a greeting when it is switched on for the first time: a
+heading, a few lines and optionally a photo. Any key leads on to pairing and writing. It is put on
+the device over USB with `tools/gift.py`; the text is also stored as a letter in the library.
 
 ```sh
-# FW_VERSION in platformio.ini erhöhen, dann:
-.venv/bin/python tools/release_firmware.py ../hermes3000-zenwriter   # Pfad zum Hermes-Repo
-# dort server/firmware/zen-writer/ committen, PR, deployen
+.venv/bin/python tools/gift.py --title "Happy 60th birthday" --text-file greeting.txt \
+    --letter-title "For Ulrich" --image photo.jpg --crop 0,650,1450,2162 --gamma 1.5 --reboot
+.venv/bin/python tools/gift.py --preview preview.png --image photo.jpg --gamma 1.5   # preview only
+.venv/bin/python tools/gift.py --arm --reboot   # show it again on the next start
 ```
 
-Die Verbindung läuft verschlüsselt (TLS, geprüft gegen die Let's-Encrypt-Stammzertifikate in
-`include/root_ca.h`). Das Gerät hält einen widerrufbaren 90-Tage-Zugang, den es täglich erneuert;
-in Hermes lässt er sich jederzeit trennen.
+Greeting and photo are files in the device's storage, not part of the firmware, so updates keep
+them. A factory reset re-arms the greeting, so a tested device is still handed over as new. Light
+faces dither to white: `--gamma 1.5` darkens the mid-tones, `--crop` cuts to the faces.
 
-### Display-Aktualisierung
+## Building and flashing
 
-E-Paper ist langsam, daher:
-- Beim Tippen: schnelle, ruhige **Teilaktualisierung** (~0,4 s). Neue Buchstaben erscheinen
-  zunächst etwas heller.
-- In Tipp-Pausen (0,7 s): ein **„Settle“-Durchgang** bringt den Text auf volle Schwärze.
-- Nach 40 Teilaktualisierungen bzw. einer Minute Pause: eine **volle Aktualisierung**
-  (blinkt einmal) gegen Geisterbilder.
-
-## Bauen und Flashen
-
-Voraussetzung: Python 3. Die Tools liegen in einer lokalen virtuellen Umgebung:
+Requires Python 3. The tools live in a local virtual environment:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install platformio esptool pyserial pillow
 ```
 
-Bauen und flashen:
+Build and flash (the first build downloads the ESP32 toolchain, several GB):
 
 ```sh
-.venv/bin/pio run                                    # bauen
-.venv/bin/pio run -t upload --upload-port /dev/cu.usbserial-XXX
-.venv/bin/pio device monitor -p /dev/cu.usbserial-XXX   # Log ansehen
+.venv/bin/pio run -e crowpanel579                    # or reterminal_e1001, lilygo_t5_47
+.venv/bin/pio run -e crowpanel579 -t upload --upload-port /dev/cu.usbserial-XXX
+.venv/bin/pio device monitor -p /dev/cu.usbserial-XXX   # serial log, 115200 baud
 ```
 
-Die Demo gibt es auf Deutsch (Standard), Englisch und Französisch – Splash-Screen und
-getippter Text; der Editor selbst bleibt deutsch. Die Sprache wählt man über die Umgebung:
+- The USB serial chip of the CrowPanel and the reTerminal is only reliable at low baud rates, so
+  they flash at 115200 baud (about a minute). The LilyGo uses the ESP32-S3's native USB
+  (`/dev/cu.usbmodem…`).
+- The demo shown before a keyboard is connected exists in German (default), English and French:
+  environments `crowpanel579_en` and `crowpanel579_fr`.
+- Developing without a keyboard: text sent over the serial port lands in the editor too. Esc opens
+  the menu, Ctrl+P / Ctrl+N move up and down, Ctrl+D deletes. On the LilyGo, Ctrl+S over serial
+  prints the frame buffer (`FB 960 540`, then one hex line per row) for a screenshot.
+- To test power saving sooner:
+  `PLATFORMIO_BUILD_FLAGS="-DSLEEP_AFTER_S=60" .venv/bin/pio run -e reterminal_e1001`.
+  The battery voltage is logged once a minute (`battery: … mV`).
+- `tools/release_firmware.py` builds every board and writes the release files that the server
+  hands to the browser installer and to connected devices.
+
+To go back to a board's original firmware, use the manufacturer's image and flasher (Seeed offers a
+web flasher for the reTerminal; Elecrow and LilyGo publish theirs on their sites and on GitHub).
+
+## Display refresh
+
+E-paper is slow, so:
+
+- While typing: a quick, calm **partial refresh** (about 0.4 s). New letters appear slightly lighter
+  at first.
+- In typing pauses (0.7 s): a **settle pass** brings the text to full black.
+- After 40 partial refreshes or a minute's pause: a **full refresh** (flashes once) against
+  ghosting.
+
+## Fonts and images
+
+`include/fonts.h`, `include/fonts_panel.h` and `include/demo_frames.h` are generated and checked
+in, so the build needs nothing else. The typeface is Cutive (`tools/fonts/`, SIL Open Font License
+1.1): text 21 px, interface 14 px (line heights 28 and 19); the LilyGo's 234 ppi panel gets the
+same face at 1.5×. Regenerate with:
 
 ```sh
-.venv/bin/pio run -e crowpanel579_en -t upload --upload-port /dev/cu.usbserial-XXX   # Englisch
-.venv/bin/pio run -e crowpanel579_fr -t upload --upload-port /dev/cu.usbserial-XXX   # Französisch
+.venv/bin/python tools/make_fonts.py   # -> include/fonts.h, include/fonts_panel.h
+.venv/bin/python tools/make_demo.py    # splash + book -> include/demo_frames.h (+ PNG previews)
 ```
 
-Hinweise:
-- Der Portname ändert sich beim Umstecken (`ls /dev/cu.usbserial-*`).
-- Die USB-Seriell-Verbindung ist bei hohen Baudraten unzuverlässig, deshalb flasht
-  `platformio.ini` mit 115200 Baud (~1 Minute).
-- Der erste Build lädt die ESP32-Toolchain (mehrere GB).
-
-## Schrift und Bilder neu erzeugen
-
-`include/fonts.h` und `include/demo_frames.h` sind generiert und eingecheckt, damit der Build
-ohne weitere Abhängigkeiten funktioniert. Neu erzeugen (die Schrift Cutive liegt unter
-`tools/fonts/`, SIL Open Font License 1.1):
-
-```sh
-.venv/bin/python tools/make_fonts.py   # Schriften -> include/fonts.h
-.venv/bin/python tools/make_demo.py    # Splash + Buch -> include/demo_frames.h (+ PNG-Vorschau)
-```
-
-Textschrift 21 px, Oberfläche 14 px (Zeilenhöhe 28/19); fürs 4,7″-Panel mit 234 ppi dieselbe
-Schrift 1,5-fach in `include/fonts_panel.h`.
-
-## Aufbau
+## Code layout
 
 ```
 src/
-  main.cpp       Ablauf: Demo bis Tastatur verbunden, dann Editor/Menü; Refresh-Strategie
-  epd.*          Display-Treiber (Elecrow-Ansteuerung, Hardware-SPI, Teil-/Vollaktualisierung)
-  keyboard.*     BLE-HID-Host (NimBLE), Tastenwiederholung, deutsches Layout
-  editor.*       ein Text: Zeilenumbruch, Cursor, Statuszeile, Speichern
-  library.*      Bücher und Texte auf LittleFS (/library.json + /t/<id>.txt)
-  menu.*         Menü hinter Esc: Texte, Bücher, WLAN, Hermes
-  net.*          WLAN und HTTPS zur Hermes-API
-  hermes.*       Kopplung per Code, Geräte-Token
-  cloud.*        Abgleich mit Hermes in Schreibpausen
-  ota.*          Firmware-Updates über Hermes
-  buttons.*      MENU, EXIT, Drehrad
-  screens.*      Willkommen, Werkseinstellungen, Update-Fortschritt
-  draw.*         Zeichenhilfen (zentrierter Text, Häkchen, Briefkopf-Titel)
-  text.*         Glyphen-Rendering, UTF-8
-  demo.*         Demo-Sequenz
-include/         generierte Schrift- und Bilddaten
-tools/           Generatoren + Hermes-3000-Logo
+  main.cpp       flow: demo until a keyboard connects, then editor/menu; refresh strategy
+  board.h        what differs between the boards
+  epd.*          CrowPanel display driver (two SSD1683, partial/full refresh)
+  epd_uc8179.cpp reTerminal E1001 display (GxEPD2)
+  epd_t5s3*      LilyGo T5 4.7" display (LilyGo-EPD47 plus our own RMT pulse code)
+  keyboard.*     BLE HID host (NimBLE), key repeat, German layout
+  editor.*       one text: line wrapping, cursor, status line, saving
+  library.*      books and texts on LittleFS (/library.json + /t/<id>.txt)
+  menu.*         the menu behind Esc
+  net.*          Wi-Fi and HTTPS
+  hermes.*       pairing by code, device token
+  cloud.*        sync with the online library in writing pauses
+  ota.*          firmware updates over Wi-Fi
+  improv.*       Improv Serial (Wi-Fi setup and updates from the browser installer)
+  dictation.*    dictation (reTerminal E1001)
+  power.*        deep sleep and wake-up
+  peripherals.*  battery, clock, sensor
+  buttons.*      device buttons per board
+  gift.*         greeting on first start
+  screens.*      welcome, factory reset, update progress
+  draw.*, text.* drawing helpers, glyph rendering, UTF-8
+  demo.*         demo sequence
+include/         generated font and image data, root certificates
+tools/           generators, release and gift tools, the typeface
 ```
 
-## Werks-Firmware wiederherstellen
+## License
 
-Vor dem ersten Flashen wurde der komplette Flash gesichert (nicht im Repo, nur lokal unter
-`backup/flash_backup_8MB.bin`). Zurückspielen:
-
-```sh
-.venv/bin/esptool --port /dev/cu.usbserial-XXX --baud 115200 write-flash 0 backup/flash_backup_8MB.bin
-```
-
-## Lizenz
-
-Der eigene Code steht unter der [MIT-Lizenz](LICENSE), © 2026 HybridAI GmbH. Ausnahmen und die
-Lizenzen der Bibliotheken stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Kurz: Die
-Firmware fürs CrowPanel enthält keinen GPL-Code. Die Firmware für den reTerminal E1001 (GxEPD2)
-und den LilyGo T5 4.7″ (LilyGo-EPD47) bindet GPL-3.0-Bibliotheken ein, deshalb stehen diese
-beiden Binaries als Ganzes unter GPL-3.0. Die Schrift Cutive steht unter der SIL Open Font
-License 1.1. Name und Logo „Hermes 3000“ / „ZEN-Writer“ sind von der Lizenz nicht erfasst.
+The firmware's own code is under the [MIT License](LICENSE), © 2026 HybridAI GmbH. Exceptions and
+the licenses of the libraries are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). In
+short: the CrowPanel firmware contains no GPL code. The firmware for the reTerminal E1001 (GxEPD2)
+and the LilyGo T5 4.7″ (LilyGo-EPD47) links GPL-3.0 libraries, so those two binaries as a whole are
+GPL-3.0. The Cutive typeface is under the SIL Open Font License 1.1. The names "Hermes 3000" and
+"ZEN-Writer" and the logo are not covered by the license.
