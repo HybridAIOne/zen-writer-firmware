@@ -132,6 +132,17 @@ Greeting and photo are files in the device's storage, not part of the firmware, 
 them. A factory reset re-arms the greeting, so a tested device is still handed over as new. Light
 faces dither to white: `--gamma 1.5` darkens the mid-tones, `--crop` cuts to the faces.
 
+## Installing without building
+
+You do not need to build anything to use a ZEN-Writer. The browser installer at
+<https://hermes3000.ai/zen-writer/install> puts the latest release on the board over USB in a few
+minutes: Chrome or Edge on a computer (Web Serial), the board on a USB-C cable, pick the board,
+click install. It keeps your texts and settings unless you choose to erase the device. Once the
+ZEN-Writer is on Wi-Fi and connected to the online library, later releases arrive over the air.
+The installer can also set up Wi-Fi on the device (Improv Serial).
+
+Build the firmware yourself only to change it.
+
 ## Building and flashing
 
 Requires Python 3. The tools live in a local virtual environment:
