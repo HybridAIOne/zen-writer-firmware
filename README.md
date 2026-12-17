@@ -1,5 +1,7 @@
 # ZEN-Writer
 
+![The ZEN-Writer: a Seeed reTerminal E1001 on a wooden stand showing the start screen, in front of it a Cherry MX-LP 2.1 keyboard with white, light blue and red keys](images/zen-writer.jpg)
+
 A distraction-free typewriter on e-paper: a Bluetooth keyboard, an e-paper display and nothing
 else. No browser, no apps, no notifications. Switch it on and you are back in your last text.
 
