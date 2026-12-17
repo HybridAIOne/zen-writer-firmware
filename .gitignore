@@ -1,0 +1,9 @@
+.venv/
+.pio/
+build.log
+# Factory flash dump of the board (8 MB binary) - kept locally only
+backup/
+tools/demo_preview/
+.DS_Store
+research_notes/
+reports/
