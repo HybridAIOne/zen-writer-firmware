@@ -1,4 +1,5 @@
 #include "keyboard.h"
+#include "lang.h"
 #include <NimBLEDevice.h>
 
 namespace keyboard {
@@ -50,7 +51,57 @@ static const KeyMap MAC_OPTION[] = {
   {0x26, '}', 0, 0},  {0x24, '|', '\\', 0}, {0x11, '~', 0, 0},  {0x08, 0x20AC, 0, 0},
 };
 
+// ---- US QWERTY mapping (lang::Layout::Us) ------------------------------------
+// AltGr (right Alt) as on "US International": umlauts and accents without dead keys.
+
+static const KeyMap US_KEYMAP[] = {
+  {0x1E, '1', '!', 0xA1},  {0x1F, '2', '@', 0xB2},   {0x20, '3', '#', 0xB3},   {0x21, '4', '$', 0xA4},
+  {0x22, '5', '%', 0x20AC}, {0x23, '6', '^', 0xBC},  {0x24, '7', '&', 0xBD},   {0x25, '8', '*', 0xBE},
+  {0x26, '9', '(', 0x2018}, {0x27, '0', ')', 0x2019}, {0x2D, '-', '_', 0xA5},  {0x2E, '=', '+', 0xD7},
+  {0x2F, '[', '{', 0xAB},  {0x30, ']', '}', 0xBB},   {0x31, '\\', '|', 0xAC},  {0x32, '\\', '|', 0xAC},
+  {0x33, ';', ':', 0xB6},  {0x34, '\'', '"', 0xB4},  {0x35, '`', '~', 0},     {0x36, ',', '<', 0xE7},
+  {0x37, '.', '>', 0},     {0x38, '/', '?', 0xBF},   {0x64, '\\', '|', 0},     {0x2C, ' ', ' ', ' '},
+};
+
+// AltGr + letter: lower and upper case.
+struct AltLetter { char key; uint16_t lower, upper; };
+static const AltLetter US_ALTGR_LETTERS[] = {
+  {'q', 0xE4, 0xC4}, {'w', 0xE5, 0xC5}, {'e', 0xE9, 0xC9}, {'t', 0xFE, 0xDE}, {'y', 0xFC, 0xDC},
+  {'u', 0xFA, 0xDA}, {'i', 0xED, 0xCD}, {'o', 0xF3, 0xD3}, {'p', 0xF6, 0xD6}, {'a', 0xE1, 0xC1},
+  {'s', 0xDF, 0xA7}, {'d', 0xF0, 0xD0}, {'l', 0xF8, 0xD8}, {'z', 0xE6, 0xC6}, {'c', 0xA9, 0xA2},
+  {'n', 0xF1, 0xD1}, {'m', 0xB5, 0xB5},
+};
+
+static uint16_t mapKeyUs(uint8_t usage, uint8_t mods) {
+  bool shift = mods & (MOD_LSHIFT | MOD_RSHIFT);
+  bool altgr = mods & MOD_RALT;
+  bool option = mods & MOD_LALT;
+  if (mods & (MOD_LCTRL | MOD_RCTRL | MOD_LGUI | MOD_RGUI)) return 0;  // shortcuts
+  if (option) {  // Mac: the two a German writer misses most
+    if (usage == 0x16) return 0xDF;              // Option+S: ß
+    if (usage == 0x1F && shift) return 0x20AC;   // Option+Shift+2: €
+    return 0;
+  }
+  if (usage >= 0x04 && usage <= 0x1D) {
+    char c = 'a' + (usage - 0x04);
+    bool upper = shift != capsLock;
+    if (altgr) {
+      for (const auto &a : US_ALTGR_LETTERS)
+        if (a.key == c) return upper ? a.upper : a.lower;
+      return 0;
+    }
+    return upper ? c - 32 : c;
+  }
+  for (const auto &k : US_KEYMAP) {
+    if (k.usage != usage) continue;
+    if (altgr) return k.altgr;
+    return shift ? k.shift : k.normal;
+  }
+  return 0;
+}
+
 static uint16_t mapKey(uint8_t usage, uint8_t mods) {
+  if (lang::layout() == lang::Layout::Us) return mapKeyUs(usage, mods);
   bool shift = mods & (MOD_LSHIFT | MOD_RSHIFT);
   bool altgr = mods & MOD_RALT;
   bool option = mods & MOD_LALT;
@@ -288,7 +339,7 @@ static void resolveName() {
     strlcpy(name, candidateName, sizeof(name));
     return;
   }
-  strlcpy(name, "Tastatur", sizeof(name));
+  strlcpy(name, L("Tastatur", "Keyboard"), sizeof(name));
   NimBLERemoteService *gap = client->getService(NimBLEUUID("1800"));
   NimBLERemoteCharacteristic *chr = gap ? gap->getCharacteristic(NimBLEUUID("2A00")) : nullptr;
   if (chr && chr->canRead()) {
@@ -299,7 +350,7 @@ static void resolveName() {
 
 static void connectCandidate() {
   currentState = State::Connecting;
-  strlcpy(name, candidateName[0] ? candidateName : "Tastatur", sizeof(name));
+  strlcpy(name, candidateName[0] ? candidateName : L("Tastatur", "Keyboard"), sizeof(name));
   if (!client) {
     client = NimBLEDevice::createClient();
     client->setClientCallbacks(&clientCallbacks, false);
@@ -356,7 +407,7 @@ void update() {
     // display does not refresh while secureConnection() waits for it.
     currentState = State::Connecting;
     newPairing = !NimBLEDevice::isBonded(candidateAddress);
-    strlcpy(name, candidateName[0] ? candidateName : "Tastatur", sizeof(name));
+    strlcpy(name, candidateName[0] ? candidateName : L("Tastatur", "Keyboard"), sizeof(name));
   }
 }
 

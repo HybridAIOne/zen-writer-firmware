@@ -1,5 +1,5 @@
 // E-paper driver interface. Implementations: epd.cpp (CrowPanel 5.79", 2x SSD1683),
-// epd_uc8179.cpp (reTerminal E1001) and epd_t5s3.cpp (LilyGo T5 4.7" S3); board.h picks the board.
+// epd_uc8179.cpp (reTerminal E1001), epd_ssd1677.cpp (reTerminal Sticky) and epd_t5s3.cpp (LilyGo T5 4.7" S3); board.h picks the board.
 #pragma once
 #include <Arduino.h>
 #include "board.h"
@@ -31,7 +31,8 @@ void partialRefresh(bool strong = false);
 // Redrives the current image with the strong waveform so it reaches full contrast. The whole
 // panel pulses briefly, so call it in pauses, not on every keystroke.
 void settle();
-// Debug: writes the frame buffer to Serial as hex rows ("FB w h" ... "FBEND"). LilyGo only.
+// Debug: writes the frame buffer to Serial as hex rows ("FB w h" ... "FBEND"); a set bit is white.
+// CrowPanel and LilyGo.
 void dump();
 // Puts the controller into deep sleep; the next refresh re-initializes it.
 void sleep();

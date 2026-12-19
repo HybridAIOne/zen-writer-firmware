@@ -4,6 +4,7 @@
 // keyboard. Esc (or the MENU button) opens the menu: texts, books, Wi-Fi, Hermes,
 // software, demo. Texts are kept in Hermes when paired (cloud.cpp).
 #include <Arduino.h>
+#include "lang.h"
 #include "board.h"
 #include "buttons.h"
 #include "cloud.h"
@@ -67,12 +68,13 @@ static void statusText(char *out, size_t n) {
     // piece by piece), and the recording runs on the other core. In 5-second steps a
     // short dictation sat at 0:00 and looked stuck.
     uint32_t sec = dictation::elapsedMs() / 1000;
-    snprintf(out, n, "Diktat l\xC3\xA4uft  \xC2\xB7  %lu:%02lu  \xC2\xB7  Enter beendet, Esc bricht ab",
+    snprintf(out, n, L("Diktat l\xC3\xA4uft  \xC2\xB7  %lu:%02lu  \xC2\xB7  Enter beendet, Esc bricht ab",
+                       "Dictating  \xC2\xB7  %lu:%02lu  \xC2\xB7  Enter stops, Esc cancels"),
              (unsigned long)(sec / 60), (unsigned long)(sec % 60));
     return;
   }
   if (dictation::active()) {
-    snprintf(out, n, "Diktat: der letzte Satz kommt \xE2\x80\xA6");
+    snprintf(out, n, "%s", L("Diktat: der letzte Satz kommt \xE2\x80\xA6", "Dictation: the last sentence is on its way \xE2\x80\xA6"));
     return;
   }
   if (!notice.empty() && (int32_t)(noticeUntil - millis()) > 0) {
@@ -82,22 +84,22 @@ static void statusText(char *out, size_t n) {
   switch (keyboard::state()) {
     case keyboard::State::Scanning:
       if (keyboard::hasBond())
-        snprintf(out, n, "Tastatur: zum Aufwecken eine Taste dr\xC3\xBC" "cken");
+        snprintf(out, n, "%s", L("Tastatur: zum Aufwecken eine Taste dr\xC3\xBC" "cken", "Keyboard: press a key to wake it"));
       else
-        snprintf(out, n, "Tastatur koppeln \xE2\x80\x93 Code: %06lu", (unsigned long)keyboard::passkey());
+        snprintf(out, n, L("Tastatur koppeln \xE2\x80\x93 Code: %06lu", "Pair keyboard \xE2\x80\x93 code: %06lu"), (unsigned long)keyboard::passkey());
       break;
     case keyboard::State::Connecting:
       // A second keyboard pairs from the editor, not the welcome screen: the code has to
       // stand here, or nobody can type it.
       if (keyboard::pairingNew())
-        snprintf(out, n, "%s koppeln \xE2\x80\x93 Code: %06lu, dann Enter", keyboard::deviceName(),
+        snprintf(out, n, L("%s koppeln \xE2\x80\x93 Code: %06lu, dann Enter", "Pair %s \xE2\x80\x93 code: %06lu, then Enter"), keyboard::deviceName(),
                  (unsigned long)keyboard::passkey());
       else
-        snprintf(out, n, "Verbinde mit %s \xE2\x80\xA6", keyboard::deviceName());
+        snprintf(out, n, L("Verbinde mit %s \xE2\x80\xA6", "Connecting to %s \xE2\x80\xA6"), keyboard::deviceName());
       break;
     case keyboard::State::Connected:
       if (hermes::paired())
-        snprintf(out, n, "%s  \xC2\xB7  Hermes: %s", keyboard::deviceName(), cloud::status().c_str());
+        snprintf(out, n, L("%s  \xC2\xB7  Hermes: %s", "%s  \xC2\xB7  Library: %s"), keyboard::deviceName(), cloud::status().c_str());
       else
         snprintf(out, n, "%s", keyboard::deviceName());
       break;
@@ -145,7 +147,7 @@ static bool nextSerialEvent(keyboard::KeyEvent &ev) {
       gift::serialCommand();
       continue;
     }
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if !defined(BOARD_RETERMINAL_E1001)
     if (b == 0x13) {  // Ctrl+S: frame buffer to Serial, for a look from the computer
       epd::dump();
       continue;
@@ -209,13 +211,14 @@ static void redraw(bool full) {
 // "/diktat" + Enter in the editor.
 static void startDictation() {
   if (!dictation::supported()) {
-    showNotice("Dieses Ger\xC3\xA4t hat kein Mikrofon");
+    showNotice(L("Dieses Ger\xC3\xA4t hat kein Mikrofon", "This device has no microphone"));
   } else if (!dictation::enabled()) {
-    showNotice("Diktieren ist aus \xE2\x80\x93 einschalten im Men\xC3\xBC unter \xE2\x80\x9E" "Diktieren\xE2\x80\x9C");
+    showNotice(L("Diktieren ist aus \xE2\x80\x93 einschalten im Men\xC3\xBC unter \xE2\x80\x9E" "Diktieren\xE2\x80\x9C",
+                 "Dictation is off \xE2\x80\x93 switch it on in the menu under \xE2\x80\x9C" "Dictation\xE2\x80\x9D"));
   } else if (!net::online() || !hermes::paired()) {
-    showNotice("Diktieren braucht WLAN und die Verbindung zu Hermes");
+    showNotice(L("Diktieren braucht WLAN und die Verbindung zu Hermes", "Dictation needs Wi-Fi and the online library"));
   } else if (!dictation::start(editor::textBeforeCursor(300))) {
-    showNotice("Das Mikrofon startet nicht");
+    showNotice(L("Das Mikrofon startet nicht", "The microphone does not start"));
   }
 }
 
@@ -236,7 +239,8 @@ static bool collectDictation() {
   if (wasActive && !active) {
     int left = dictation::remainingSeconds();
     if (left >= 0 && left < 10 * 60)
-      showNotice("Diktat fertig  \xC2\xB7  noch " + std::to_string(left / 60) + " Minuten in diesem Monat");
+      showNotice(L("Diktat fertig  \xC2\xB7  noch ", "Dictation done  \xC2\xB7  ") + std::to_string(left / 60) +
+                 L(" Minuten in diesem Monat", " minutes left this month"));
     lastActivity = millis();
     changed = true;
   }
@@ -272,7 +276,27 @@ static void factoryResetIfAsked() {
   }
 }
 
+// Without a paired or connected keyboard the welcome screen (with the pairing code) is
+// the place to be, not the editor.
+static bool keyboardReady() {
+  return keyboard::hasBond() || keyboard::state() == keyboard::State::Connected;
+}
+
+// Editor, or on a device without a keyboard the welcome screen — preceded on a new device
+// by the choice of language, so the welcome is already in that language.
+static void enterStartMode() {
+  if (keyboardReady()) {
+    mode = Mode::Editor;
+  } else if (!lang::chosen()) {
+    menu::openLanguage();
+    mode = Mode::Menu;
+  } else {
+    mode = Mode::Welcome;
+  }
+}
+
 void setup() {
+  power::begin();
   Serial.begin(115200);
   if (board::PIN_LED >= 0) {
     pinMode(board::PIN_LED, OUTPUT);
@@ -281,6 +305,7 @@ void setup() {
   Serial.printf("ZEN-Writer %s on %s starting\n", ota::version(), board::NAME);
   Serial.printf("heap %u, psram %u\n", ESP.getFreeHeap(), ESP.getPsramSize());
 
+  lang::begin();  // before the splash and the library: both speak the device's language
   epd::begin();
   buttons::begin();
   peripherals::begin();
@@ -298,8 +323,11 @@ void setup() {
   buttons::flush();  // the presses that answered the reset question are not editor input
   while (!woke && millis() - splashShown < SPLASH_MS) delay(20);
 
+  // A device that already had a keyboard paired before languages existed was German.
+  if (!lang::chosen() && keyboard::hasBond()) lang::set(lang::Lang::De);
+
   // Straight back to the last text — unless no keyboard was ever paired.
-  mode = keyboard::hasBond() ? Mode::Editor : Mode::Welcome;
+  enterStartMode();
   if (gift::pending()) mode = Mode::Greeting;
   statusText(lastStatus, sizeof(lastStatus));
   redraw(true);
@@ -312,11 +340,12 @@ static void handleMenuResult(menu::Result r, bool menuChanged, bool &changed) {
       break;
     case menu::Result::OpenText:
       editor::open(library::currentTextId());
-      mode = Mode::Editor;
+      mode = keyboardReady() ? Mode::Editor : Mode::Welcome;
       changed = true;
       break;
     case menu::Result::Close:
-      mode = Mode::Editor;
+      // Also the end of the first-start language choice: on to the welcome screen.
+      mode = keyboardReady() ? Mode::Editor : Mode::Welcome;
       changed = true;
       break;
     case menu::Result::FullRefresh:
@@ -336,7 +365,8 @@ static void goToSleep() {
   if (hermes::paired() && net::online()) cloud::syncAll();
   if (mode == Mode::Menu) mode = Mode::Editor;
   if (mode == Mode::Editor) {
-    strlcpy(lastStatus, "Schl\xC3\xA4" "ft \xE2\x80\x93 zum Weiterschreiben eine Taste oben am Ger\xC3\xA4t dr\xC3\xBC" "cken",
+    strlcpy(lastStatus, L("Schl\xC3\xA4" "ft \xE2\x80\x93 zum Weiterschreiben eine Taste oben am Ger\xC3\xA4t dr\xC3\xBC" "cken",
+                          "Asleep \xE2\x80\x93 press a button on top of the device to continue"),
             sizeof(lastStatus));
     redraw(true);
   }
@@ -367,7 +397,7 @@ void loop() {
     keyboard::KeyEvent ev;
     if (nextInput(ev)) {  // any key or device button
       gift::markShown();
-      mode = keyboard::hasBond() ? Mode::Editor : Mode::Welcome;
+      enterStartMode();
       lastActivity = millis();
       redraw(true);
     }
@@ -411,7 +441,7 @@ void loop() {
         changed = true;
       } else if (ev.usage == keyboard::KEY_ESC) {
         dictation::cancel();
-        showNotice("Diktat beendet, der Rest verworfen");
+        showNotice(L("Diktat beendet, der Rest verworfen", "Dictation stopped, the rest discarded"));
         changed = true;
       }
       continue;

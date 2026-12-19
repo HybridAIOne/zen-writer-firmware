@@ -4,7 +4,7 @@
 #include "board.h"
 #include "net.h"
 
-#if defined(BOARD_RETERMINAL_E1001) || defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_RETERMINAL_E1001) || defined(BOARD_RETERMINAL_STICKY) || defined(BOARD_LILYGO_T5_47_S3)
 #include <Wire.h>
 #if defined(BOARD_LILYGO_T5_47_S3)
 #include "epd_driver.h"
@@ -19,6 +19,12 @@ constexpr int PIN_SDA = 19, PIN_SCL = 20;
 constexpr int PIN_BATTERY_ADC = 1, PIN_BATTERY_ENABLE = 21;
 static void batteryOn() { digitalWrite(PIN_BATTERY_ENABLE, HIGH); }
 static void batteryOff() { digitalWrite(PIN_BATTERY_ENABLE, LOW); }
+#elif defined(BOARD_RETERMINAL_STICKY)
+// Seeed factory firmware (reterminal_e1005): sensor bus on SDA 1 / SCL 0 with the SHT40, the
+// PCF8563 RTC and a BQ27220 fuel gauge at 0x55, which reports the charge itself.
+constexpr int PIN_SDA = 1, PIN_SCL = 0;
+constexpr int PIN_BATTERY_ADC = -1, PIN_BATTERY_ENABLE = -1;
+constexpr uint8_t ADDR_GAUGE = 0x55;
 #else
 // LilyGo-EPD47 utilities.h (esp32s3): I2C on 18/17 (touch connector; an RTC if fitted),
 // battery on GPIO14 behind a 1:2 divider that is only powered while the display is on.
@@ -87,7 +93,7 @@ static void writeRtc(time_t now) {
 
 // Li-ion open-circuit voltage to charge, roughly; under load and while charging it reads
 // a little off, which a 5 % step hides.
-static int percentFromMillivolts(int mv) {
+[[maybe_unused]] static int percentFromMillivolts(int mv) {
   static const int curve[][2] = {{3300, 0},  {3600, 10}, {3700, 25}, {3750, 40},
                                  {3800, 55}, {3900, 70}, {4000, 85}, {4150, 100}};
   if (mv <= curve[0][0]) return 0;
@@ -101,6 +107,27 @@ static int percentFromMillivolts(int mv) {
   return 100;
 }
 
+#if defined(BOARD_RETERMINAL_STICKY)
+// BQ27220 standard commands: Voltage 0x08 (mV), StateOfCharge 0x2C (%), little endian.
+static bool gaugeRead(uint8_t reg, uint16_t &out) {
+  Wire.beginTransmission(ADDR_GAUGE);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(ADDR_GAUGE, (uint8_t)2) != 2) return false;
+  out = Wire.read();
+  out |= Wire.read() << 8;
+  return true;
+}
+
+static void readBattery() {
+  uint16_t mv = 0, soc = 0;
+  batteryReadAt = millis();
+  if (!gaugeRead(0x2C, soc) || soc > 100) return;
+  gaugeRead(0x08, mv);
+  int p = (soc + 2) / 5 * 5;
+  if (battery < 0 || abs(p - battery) >= 5) battery = p;
+  Serial.printf("battery: %u mV, %u %% (gauge), shown %d %%\n", mv, soc, battery);
+}
+#else
 static void readBattery() {
   batteryOn();
   delay(5);
@@ -114,6 +141,7 @@ static void readBattery() {
   batteryReadAt = millis();
   Serial.printf("battery: %d mV, %d %%\n", mv, battery);
 }
+#endif
 
 void begin() {
   Wire.begin(PIN_SDA, PIN_SCL);

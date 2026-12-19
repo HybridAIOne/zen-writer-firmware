@@ -13,6 +13,9 @@ enum class Result {
 };
 
 void open();
+// The language choice on a new device's first start (Deutsch / English). Choosing closes
+// the menu (Result::Close); the welcome screen follows in that language.
+void openLanguage();
 // Applies a key press; *changed is set when the menu needs redrawing.
 Result handleKey(const keyboard::KeyEvent &ev, bool *changed);
 // Runs slow work (Wi-Fi scan, network calls) after its "please wait" screen is

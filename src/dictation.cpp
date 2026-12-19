@@ -1,4 +1,5 @@
 #include "dictation.h"
+#include "lang.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
@@ -8,7 +9,7 @@
 #include "hermes.h"
 #include "net.h"
 
-#if defined(BOARD_RETERMINAL_E1001)
+#if defined(BOARD_RETERMINAL_E1001) || defined(BOARD_RETERMINAL_STICKY)
 #include <ESP_I2S.h>
 #endif
 
@@ -18,7 +19,7 @@ static Preferences prefs;
 static bool prefsLoaded = false, isEnabled = false;
 
 bool supported() {
-#if defined(BOARD_RETERMINAL_E1001)
+#if defined(BOARD_RETERMINAL_E1001) || defined(BOARD_RETERMINAL_STICKY)
   return true;
 #else
   return false;
@@ -44,7 +45,7 @@ void setEnabled(bool on) {
   prefsLoaded = true;
 }
 
-#if defined(BOARD_RETERMINAL_E1001)
+#if defined(BOARD_RETERMINAL_E1001) || defined(BOARD_RETERMINAL_STICKY)
 
 constexpr uint32_t RATE = 16000;
 constexpr uint32_t MS = RATE / 1000;  // samples per millisecond
@@ -62,8 +63,14 @@ constexpr uint32_t SILENCE_STOP = 20 * RATE;      // nobody has said anything fo
 constexpr uint32_t SESSION_MAX = 10 * 60 * RATE;  // one dictation, at most 10 minutes
 constexpr size_t CONTEXT_CHARS = 300;
 
+#if defined(BOARD_RETERMINAL_STICKY)
+// PDM microphone: power through a TPS22916 load switch on GPIO38 (high = on), clock 19,
+// data 20 (Seeed schematic, as used by the ESPHome voice ports of the Sticky).
+constexpr int PIN_MIC_POWER = 38, PIN_MIC_CLK = 19, PIN_MIC_DATA = 20;
+#else
 // PDM microphone: power through a load switch on GPIO38, clock 42, data 41 (Seeed wiki).
 constexpr int PIN_MIC_POWER = 38, PIN_MIC_CLK = 42, PIN_MIC_DATA = 41;
+#endif
 
 struct Piece {
   uint8_t *wav;  // header + PCM, ps_malloc'd; freed by the upload task
@@ -129,7 +136,7 @@ static void cut(uint32_t from, uint32_t to) {
   size_t n = to - from;
   uint8_t *wav = static_cast<uint8_t *>(ps_malloc(HEADER + n * 2));
   if (!wav) {
-    pushString(notices, "Kein Speicher f\xC3\xBCr das Diktat");
+    pushString(notices, L("Kein Speicher f\xC3\xBCr das Diktat", "No memory for dictation"));
     return;
   }
   int16_t *pcm = reinterpret_cast<int16_t *>(wav + HEADER);
@@ -141,7 +148,7 @@ static void cut(uint32_t from, uint32_t to) {
   if (xQueueSend(pieces, &p, 0) != pdTRUE) {
     free(wav);
     pending = pending - 1;
-    pushString(notices, "Ein Satz ging verloren (zu viele auf einmal)");
+    pushString(notices, L("Ein Satz ging verloren (zu viele auf einmal)", "A sentence was lost (too many at once)"));
   }
 }
 
@@ -227,11 +234,11 @@ static void uploadTask(void *) {
       bool parsed = !deserializeJson(doc, res.body);
       if (parsed && doc["remainingSeconds"].is<int>()) remaining = doc["remainingSeconds"].as<int>();
       if (res.status == 429) {
-        pushString(notices, "Die Diktat-Minuten f\xC3\xBCr diesen Monat sind aufgebraucht");
+        pushString(notices, L("Die Diktat-Minuten f\xC3\xBCr diesen Monat sind aufgebraucht", "This month's dictation minutes are used up"));
         stopRequested = true;
         dropPending = true;
       } else if (!res.ok() || !parsed) {
-        pushString(notices, "Ein Satz ging verloren (Hermes nicht erreichbar)");
+        pushString(notices, L("Ein Satz ging verloren (Hermes nicht erreichbar)", "A sentence was lost (Hermes not reachable)"));
       } else {
         std::string text = doc["text"] | "";
         if (!text.empty() && !dropPending) {

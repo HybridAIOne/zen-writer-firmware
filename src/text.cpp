@@ -1,12 +1,14 @@
 #include "text.h"
 #include "epd.h"
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_RETERMINAL_STICKY)
+#include "fonts_panel_125.h"
+#elif defined(BOARD_PANEL_FONTS)
 #include "fonts_panel.h"
 #endif
 
 namespace text {
 
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
 // The panel-resolution face of a font. Fonts are header statics, so every file has its own
 // copy: match by metrics, not by address. Unknown fonts (none today) draw scaled up.
 static const Font *panelFont(const Font &f) {
@@ -27,7 +29,7 @@ const Glyph *findGlyph(const Font &font, uint16_t cp) {
   return cp == '?' ? &font.glyphs[0] : findGlyph(font, '?');
 }
 
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
 // Panel pixels -> layout pixels, rounded up so a measured run is never narrower than drawn.
 static int toLayout(int panel) {
   return (panel * board::SCALE_DEN + board::SCALE_NUM - 1) / board::SCALE_NUM;
@@ -40,13 +42,13 @@ static const Glyph *panelGlyph(const Font *pf, const Font &font, const Glyph *g)
 
 int advance(const Font &font, uint16_t cp) {
   const Glyph *g = findGlyph(font, cp);
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
   if (const Font *pf = panelFont(font)) return toLayout(panelGlyph(pf, font, g)->advance);
 #endif
   return g->advance;
 }
 
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
 // One glyph of a panel face with its origin at panel pixel (px, py).
 static void drawPanelGlyph(const Font &pf, const Glyph *pg, int px, int py, bool ink) {
   int rb = (pg->width + 7) / 8;
@@ -60,7 +62,7 @@ static void drawPanelGlyph(const Font &pf, const Glyph *pg, int px, int py, bool
 
 int drawGlyph(const Font &font, int x, int y, uint16_t cp, bool ink) {
   const Glyph *g = findGlyph(font, cp);
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
   // Layout in font's metrics, ink from the panel face at panel resolution: same codepoint
   // order, so the glyph sits at the same index.
   if (const Font *pf = panelFont(font)) {
@@ -103,7 +105,7 @@ static void forEachCodepoint(const char *s, F f) {
 // A run of text keeps its pen in panel pixels on a scaled board, so the letter spacing is
 // the panel face's own; per-glyph layout positions would round every advance.
 int drawRun(const Font &font, int x, int y, const uint16_t *cps, size_t n, bool ink) {
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
   if (const Font *pf = panelFont(font)) {
     int start = epd::toPanel(x), pen = start, py = epd::toPanel(y);
     for (size_t i = 0; i < n; i++) {
@@ -120,7 +122,7 @@ int drawRun(const Font &font, int x, int y, const uint16_t *cps, size_t n, bool 
 }
 
 int runWidth(const Font &font, const uint16_t *cps, size_t n) {
-#if defined(BOARD_LILYGO_T5_47_S3)
+#if defined(BOARD_PANEL_FONTS)
   if (const Font *pf = panelFont(font)) {
     int w = 0;
     for (size_t i = 0; i < n; i++) w += panelGlyph(pf, font, findGlyph(font, cps[i]))->advance;

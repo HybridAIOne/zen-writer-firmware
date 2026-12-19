@@ -28,6 +28,16 @@ static Button BUTTONS[] = {
     {PIN_GREEN, keyboard::KEY_ENTER, keyboard::KEY_ESC, false, 0, false},
 };
 constexpr int PIN_MENU_HOLD = PIN_LEFT, PIN_OK = PIN_GREEN, PIN_EXIT = PIN_MIDDLE;
+#elif defined(BOARD_RETERMINAL_STICKY)
+// Three buttons: up (GPIO5), down (GPIO6) and the power/AI button (GPIO4), all active low.
+// Like the E1001: up/down move, the power button acts: Enter, held = menu / back.
+constexpr int PIN_UP = 5, PIN_DOWN = 6, PIN_POWER_KEY = 4;
+static Button BUTTONS[] = {
+    {PIN_UP, keyboard::KEY_UP, 0, false, 0, false},
+    {PIN_DOWN, keyboard::KEY_DOWN, 0, false, 0, false},
+    {PIN_POWER_KEY, keyboard::KEY_ENTER, keyboard::KEY_ESC, false, 0, false},
+};
+constexpr int PIN_MENU_HOLD = PIN_UP, PIN_OK = PIN_POWER_KEY, PIN_EXIT = PIN_DOWN;
 #elif defined(BOARD_LILYGO_T5_47_S3)
 // One user button (GPIO21; the BOOT button's GPIO0 is a display control line here).
 // Short = next entry, held = choose. In the editor the long press opens the menu instead

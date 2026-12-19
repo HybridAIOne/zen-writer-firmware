@@ -3,6 +3,7 @@
 #include <vector>
 #include "demo_frames.h"
 #include "epd.h"
+#include "lang.h"
 #include "ota.h"
 #include "text.h"
 
@@ -11,26 +12,30 @@ namespace demo {
 constexpr int LINE_PITCH = 30;
 constexpr int LINES_PER_PAGE = DEMO_LEFT_H / LINE_PITCH;
 
-// Demo language, chosen at build time (see the environments in platformio.ini).
+// Demo language: the device's language (German or English); a build can pin it with
+// DEMO_LANG_EN or DEMO_LANG_FR (see the environments in platformio.ini).
 // '\b' is a backspace: the demo makes a typo and corrects it.
-#if defined(DEMO_LANG_EN)
-static const uint8_t *const SPLASH = DEMO_SPLASH_EN;
-static const char *SCRIPT =
+static const char *const SCRIPT_EN =
     "The first sentence is always the hardest. So I simply begin, word by word, "
     "without distractino\b\bon. No inbox, no notifications \xE2\x80\x93 just the keys, "
     "the quiet paper and my thoughts.\n\nHermes 3000 is listening.";
-#elif defined(DEMO_LANG_FR)
-static const uint8_t *const SPLASH = DEMO_SPLASH_FR;
-static const char *SCRIPT =
-    "La premi\xC3\xA8re phrase est toujours la plus difficile. Alors je commence, mot apr\xC3\xA8s mot, "
-    "sans distractino\b\bon. Pas de messagerie, pas de notifications \xE2\x80\x93 seulement les touches, "
-    "le papier silencieux et mes pens\xC3\xA9" "es.\n\nHermes 3000 vous \xC3\xA9" "coute.";
-#else
-static const uint8_t *const SPLASH = DEMO_SPLASH_DE;
-static const char *SCRIPT =
+static const char *const SCRIPT_DE =
     "Der erste Satz ist immer der schwerste. Also fange ich einfach an, Wort f\xC3\xBCr Wort, "
     "ohne Ablenkugn\b\bng. Kein Postfach, keine Benachrichtigungen \xE2\x80\x93 nur die Tasten, "
     "das leise Papier und meine Gedanken.\n\nHermes 3000 h\xC3\xB6rt zu.";
+#if defined(DEMO_LANG_FR)
+static const char *const SCRIPT_FR =
+    "La premi\xC3\xA8re phrase est toujours la plus difficile. Alors je commence, mot apr\xC3\xA8s mot, "
+    "sans distractino\b\bon. Pas de messagerie, pas de notifications \xE2\x80\x93 seulement les touches, "
+    "le papier silencieux et mes pens\xC3\xA9" "es.\n\nHermes 3000 vous \xC3\xA9" "coute.";
+static const uint8_t *splash() { return DEMO_SPLASH_FR; }
+static const char *scriptText() { return SCRIPT_FR; }
+#elif defined(DEMO_LANG_EN)
+static const uint8_t *splash() { return DEMO_SPLASH_EN; }
+static const char *scriptText() { return SCRIPT_EN; }
+#else
+static const uint8_t *splash() { return lang::en() ? DEMO_SPLASH_EN : DEMO_SPLASH_DE; }
+static const char *scriptText() { return lang::en() ? SCRIPT_EN : SCRIPT_DE; }
 #endif
 
 static bool (*stopRequested)() = nullptr;
@@ -150,7 +155,7 @@ static uint32_t delayAfter(uint16_t c) {
 }
 
 static bool typeScript() {
-  std::vector<uint16_t> script = text::decodeUtf8(SCRIPT);
+  std::vector<uint16_t> script = text::decodeUtf8(scriptText());
   std::vector<uint16_t> typed;
   size_t next = 0;
   uint32_t due = millis();
@@ -178,7 +183,7 @@ static bool typeScript() {
 
 void showSplash() {
   epd::clearBuffer(true);
-  drawFrame(SPLASH);
+  drawFrame(splash());
   // Small, bottom right: which firmware is running (shows that an update arrived).
   std::string v = std::string("Version ") + ota::version();
   text::drawString(FONT_UI, epd::WIDTH - 18 - text::stringWidth(FONT_UI, v.c_str()), epd::HEIGHT - 24, v.c_str());
@@ -188,7 +193,7 @@ void showSplash() {
 bool run(bool (*shouldStop)()) {
   stopRequested = shouldStop;
   epd::clearBuffer(true);
-  show(SPLASH, true);
+  show(splash(), true);
   if (pause(5000)) return true;
 
   // One full refresh at the scene change: fading out the splash with partial refreshes

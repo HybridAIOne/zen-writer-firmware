@@ -1,7 +1,7 @@
 // Driver for the Elecrow CrowPanel ESP32 5.79" e-paper (792x272, 2x SSD1683 master/slave).
 // Command sequences and pixel mapping follow Elecrow's factory source.
 #include "epd.h"
-#if !defined(BOARD_RETERMINAL_E1001) && !defined(BOARD_LILYGO_T5_47_S3)
+#if !defined(BOARD_RETERMINAL_E1001) && !defined(BOARD_RETERMINAL_STICKY) && !defined(BOARD_LILYGO_T5_47_S3)
 #include <SPI.h>
 
 namespace epd {
@@ -133,6 +133,16 @@ void begin() {
   spi.beginTransaction(spiSettings);  // the bus is ours alone, keep it open
   delay(20);
   clearBuffer(true);
+}
+
+// Raw buffer, 800 wide (the 8-column gap at the seam included); a set bit is white.
+void dump() {
+  Serial.printf("FB %d %d\n", BUF_W, HEIGHT);
+  for (int y = 0; y < HEIGHT; y++) {
+    for (int i = 0; i < BUF_BYTES_PER_ROW; i++) Serial.printf("%02X", buffer[y * BUF_BYTES_PER_ROW + i]);
+    Serial.println();
+  }
+  Serial.println("FBEND");
 }
 
 void clearBuffer(bool white) { memset(buffer, white ? 0xFF : 0x00, sizeof(buffer)); }

@@ -1,4 +1,5 @@
 #include "library.h"
+#include "lang.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 
@@ -108,7 +109,7 @@ void begin() {
   LittleFS.mkdir("/t");
   load();
   if (bookList.empty()) {
-    Book &b = createBook("Mein Buch");
+    Book &b = createBook(L("Mein Buch", "My book"));
     Text &t = createText(b.id);
     // Carry over the text written with the first, single-document firmware.
     std::string legacy = readFile(LEGACY_TEXT);

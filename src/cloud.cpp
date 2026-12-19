@@ -1,4 +1,5 @@
 #include "cloud.h"
+#include "lang.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include "hermes.h"
@@ -227,22 +228,23 @@ void update(uint32_t idleMs) {
 }
 
 Outcome syncAll() {
-  if (!net::online()) return {false, "Kein WLAN."};
-  if (!hermes::paired()) return {false, "Nicht mit Hermes verbunden."};
+  if (!net::online()) return {false, L("Kein WLAN.", "No Wi-Fi.")};
+  if (!hermes::paired()) return {false, L("Nicht mit Hermes verbunden.", "Not connected to the online library.")};
   for (int round = 0; round < 200; round++) {
     Step s = step();
     if (s == Step::Done) {
       failed = false;
-      return {true, "Alle Texte sind in der Hermes-Ablage."};
+      return {true, L("Alle Texte sind in der Hermes-Ablage.", "All texts are in the online library.")};
     }
-    if (s == Step::NotPaired) return {false, "Hermes hat die Verbindung beendet. Bitte neu verbinden."};
+    if (s == Step::NotPaired) return {false, L("Hermes hat die Verbindung beendet. Bitte neu verbinden.", "The library ended the connection. Please connect again.")};
     if (s == Step::Error) {
       failed = true;
       lastError = millis();
-      return {false, std::to_string(pendingCount()) + " Text(e) noch nicht \xC3\xBC" "bertragen. Sp\xC3\xA4ter erneut."};
+      return {false, std::to_string(pendingCount()) + L(" Text(e) noch nicht \xC3\xBC" "bertragen. Sp\xC3\xA4ter erneut.",
+                                                        " text(s) not sent yet. Will try again later.")};
     }
   }
-  return {false, "Abgleich abgebrochen."};
+  return {false, L("Abgleich abgebrochen.", "Sync stopped.")};
 }
 
 bool fetchHermesBooks(std::vector<RemoteBook> &out) {
@@ -274,12 +276,12 @@ bool fetchChapterTail(const std::string &bookId, const std::string &chapterUuid,
 }
 
 std::string status() {
-  if (!hermes::paired()) return "nicht verbunden";
+  if (!hermes::paired()) return L("nicht verbunden", "not connected");
   if (!net::online()) return "offline";
   size_t n = pendingCount();
-  if (failed && n) return "Abgleich gest\xC3\xB6rt";
-  if (n) return std::to_string(n) + " offen";
-  return "abgeglichen";
+  if (failed && n) return L("Abgleich gest\xC3\xB6rt", "sync failing");
+  if (n) return std::to_string(n) + L(" offen", " pending");
+  return L("abgeglichen", "synced");
 }
 
 }  // namespace cloud

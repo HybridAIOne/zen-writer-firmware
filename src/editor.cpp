@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "lang.h"
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -119,7 +120,7 @@ static Command pendingCommand = Command::None;
 // after punctuation ("today?/diktat"), but not glued to a letter or digit
 // ("und/diktat", a URL), where it is text.
 static bool takeSlashWord() {
-  static const char *const WORDS[] = {"/diktat", "/diktieren"};
+  static const char *const WORDS[] = {"/diktat", "/diktieren", "/dictate"};
   for (const char *w : WORDS) {
     size_t n = strlen(w);
     if (cursor < n) continue;
@@ -305,8 +306,9 @@ void render(const char *statusRight) {
   }
 
   if (doc.empty()) {
-    const char *hint = ctxH ? "Hier weiterschreiben \xE2\x80\x93 dein Text kommt als neuer Abschnitt ans Kapitelende."
-                            : "Losschreiben. Speichert automatisch.";
+    const char *hint = ctxH ? L("Hier weiterschreiben \xE2\x80\x93 dein Text kommt als neuer Abschnitt ans Kapitelende.",
+                                "Continue here \xE2\x80\x93 your text is added as a new section at the end of the chapter.")
+                            : L("Losschreiben. Speichert automatisch.", "Start writing. Saves automatically.");
     text::drawString(FONT_UI, MARGIN_X + 6, top + (ctxH ? LINE_PITCH + 6 : LINE_PITCH * 3 + 6), hint);
   }
 
@@ -326,9 +328,9 @@ void render(const char *statusRight) {
   const library::Text *t = library::text(openId);
   const library::Book *b = t ? library::book(t->bookId) : nullptr;
   int words = wordCount();
-  const char *wordLabel = words == 1 ? "Wort" : "W\xC3\xB6rter";
-  const char *saved = isDirty ? "" : "  \xC2\xB7  gespeichert";
-  const char *isFull = full ? "  \xC2\xB7  Text voll" : "";
+  const char *wordLabel = words == 1 ? L("Wort", "word") : L("W\xC3\xB6rter", "words");
+  const char *saved = isDirty ? "" : L("  \xC2\xB7  gespeichert", "  \xC2\xB7  saved");
+  const char *isFull = full ? L("  \xC2\xB7  Text voll", "  \xC2\xB7  text full") : "";
   const char *bookTitle = b ? b->title.c_str() : "";
   const char *textTitle = t ? t->title.c_str() : "";
   int w = text::stringWidth(FONT_UI, statusRight);

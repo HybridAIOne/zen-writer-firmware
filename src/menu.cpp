@@ -13,6 +13,7 @@
 #include "screens.h"
 #include "cloud.h"
 #include "draw.h"
+#include "lang.h"
 #include "text.h"
 
 namespace menu {
@@ -62,6 +63,7 @@ static void showHermes();
 static void showSoftware();
 static void showDictation();
 static void showHermesBooks();
+static void showLanguage(bool firstStart);
 
 static void list(const std::string &t, std::vector<std::string> lines, std::vector<Item> its,
                  std::function<void()> onBack) {
@@ -72,7 +74,7 @@ static void list(const std::string &t, std::vector<std::string> lines, std::vect
   // button on the reTerminal, none on the LilyGo). A last entry makes it visible; the main
   // menu has "Weiterschreiben" for that. (Plain "Zurück": the fonts have no arrow glyph.)
   if (board::FEW_BUTTONS && onBack)
-    its.push_back({"Zur\xC3\xBC" "ck", "", [] {
+    its.push_back({L("Zur\xC3\xBC" "ck", "Back"), "", [] {
                      if (back) {
                        auto b = back;
                        b();
@@ -137,7 +139,10 @@ static Result openText(int bookId, const std::string &title) {
 static Result openNewText(int bookId) {
   library::Book *b = library::book(bookId);
   if (!b || !b->hermes()) return openText(bookId, "");
-  ask("Neues Kapitel", {"Titel des neuen Kapitels in \xE2\x80\x9E" + b->title + "\xE2\x80\x9C, dann Enter."}, "",
+  ask(L("Neues Kapitel", "New chapter"),
+      {L("Titel des neuen Kapitels in \xE2\x80\x9E", "Title of the new chapter in \xE2\x80\x9C") + b->title +
+       L("\xE2\x80\x9C, dann Enter.", "\xE2\x80\x9D, then Enter.")},
+      "",
       [bookId](const std::string &v) { return v.empty() ? Result::Stay : openText(bookId, v); }, showMain);
   return Result::Stay;
 }
@@ -145,10 +150,11 @@ static Result openNewText(int bookId) {
 // Continue a chapter of an ordinary Hermes book: a new text bound to that chapter,
 // with the chapter's end as context above it.
 static void continueChapter(const cloud::RemoteBook &rb, const cloud::RemoteChapter &ch) {
-  wait("Aus Hermes holen", "Lade das Ende von \xE2\x80\x9E" + ch.title + "\xE2\x80\x9C \xE2\x80\xA6", [rb, ch] {
+  wait(L("Aus Hermes holen", "Get from Hermes"),
+       L("Lade das Ende von \xE2\x80\x9E", "Loading the end of \xE2\x80\x9C") + ch.title + L("\xE2\x80\x9C \xE2\x80\xA6", "\xE2\x80\x9D \xE2\x80\xA6"), [rb, ch] {
     std::string tail;
     if (!cloud::fetchChapterTail(rb.id, ch.uuid, tail)) {
-      message("Aus Hermes holen", {"Hermes ist gerade nicht erreichbar."}, showMain);
+      message(L("Aus Hermes holen", "Get from Hermes"), {L("Hermes ist gerade nicht erreichbar.", "Hermes cannot be reached right now.")}, showMain);
       return;
     }
     editor::save();
@@ -173,43 +179,45 @@ static void showHermesChapters(const cloud::RemoteBook &rb) {
                    },
                    nullptr});
   }
-  its.push_back({"Neues Kapitel", "", [rb] {
+  its.push_back({L("Neues Kapitel", "New chapter"), "", [rb] {
                    library::Book &book = library::hermesBook(rb.id, rb.title);
                    return openNewText(book.id);
                  },
                  nullptr});
-  list(rb.title, {"Am Kapitelende weiterschreiben \xE2\x80\x93 dein Text kommt als neuer Abschnitt dazu."}, its,
+  list(rb.title, {L("Am Kapitelende weiterschreiben \xE2\x80\x93 dein Text kommt als neuer Abschnitt dazu.",
+                   "Continue at the end of a chapter \xE2\x80\x93 your text is added as a new section.")}, its,
        showHermesBooks);
 }
 
 static void showHermesBooks() {
   if (!net::online() || !hermes::paired()) {
-    message("Aus Hermes holen",
-            {"Daf\xC3\xBCr braucht der ZEN-Writer WLAN und die Verbindung zu Hermes",
-             "(Men\xC3\xBC \xE2\x80\x93 Hermes-Ablage)."},
+    message(L("Aus Hermes holen", "Get from Hermes"),
+            {L("Daf\xC3\xBCr braucht der ZEN-Writer WLAN und die Verbindung zu Hermes",
+               "For this the ZEN-Writer needs Wi-Fi and the connection to Hermes"),
+             L("(Men\xC3\xBC \xE2\x80\x93 Hermes-Ablage).", "(Menu \xE2\x80\x93 Online library).")},
             showBooks);
     return;
   }
-  wait("Aus Hermes holen", "Lade deine Hermes-B\xC3\xBC" "cher \xE2\x80\xA6", [] {
+  wait(L("Aus Hermes holen", "Get from Hermes"), L("Lade deine Hermes-B\xC3\xBC" "cher \xE2\x80\xA6", "Loading your Hermes books \xE2\x80\xA6"), [] {
     std::vector<cloud::RemoteBook> books;
     if (!cloud::fetchHermesBooks(books)) {
-      message("Aus Hermes holen", {"Hermes ist gerade nicht erreichbar."}, showBooks);
+      message(L("Aus Hermes holen", "Get from Hermes"), {L("Hermes ist gerade nicht erreichbar.", "Hermes cannot be reached right now.")}, showBooks);
       return;
     }
     std::vector<Item> its;
     for (const cloud::RemoteBook &rb : books) {
       size_t n = rb.chapters.size();
-      its.push_back({rb.title, std::to_string(n) + " Kapitel", [rb] {
+      its.push_back({rb.title, std::to_string(n) + L(" Kapitel", n == 1 ? " chapter" : " chapters"), [rb] {
                        showHermesChapters(rb);
                        return Result::Stay;
                      },
                      nullptr});
     }
     if (its.empty()) {
-      message("Aus Hermes holen", {"In deinem Hermes-Konto gibt es noch keine B\xC3\xBC" "cher."}, showBooks);
+      message(L("Aus Hermes holen", "Get from Hermes"), {L("In deinem Hermes-Konto gibt es noch keine B\xC3\xBC" "cher.", "There are no books in your Hermes account yet.")}, showBooks);
       return;
     }
-    list("Aus Hermes holen", {}, its, showBooks);
+    list(L("Aus Hermes holen", "Get from Hermes"), {}, its, showBooks);
   });
 }
 
@@ -217,28 +225,28 @@ static void showHermesBooks() {
 
 static void showMain() {
   int bookId = library::text(library::currentTextId())->bookId;
-  std::string wifi = net::online() ? net::ssid() : "nicht verbunden";
-  std::string hermesHint = hermes::paired() ? cloud::status() : "nicht verbunden";
+  std::string wifi = net::online() ? net::ssid() : L("nicht verbunden", "not connected");
+  std::string hermesHint = hermes::paired() ? cloud::status() : L("nicht verbunden", "not connected");
   std::vector<Item> its = {
-           {"Weiterschreiben", "", [] { return Result::Close; }, nullptr},
-           {"Neuer Text", "", [bookId] { return openNewText(bookId); }, nullptr},
-           {"Texte in \xE2\x80\x9E" + currentBookTitle() + "\xE2\x80\x9C", "",
+           {L("Weiterschreiben", "Continue writing"), "", [] { return Result::Close; }, nullptr},
+           {L("Neuer Text", "New text"), "", [bookId] { return openNewText(bookId); }, nullptr},
+           {L("Texte in \xE2\x80\x9E", "Texts in \xE2\x80\x9C") + currentBookTitle() + L("\xE2\x80\x9C", "\xE2\x80\x9D"), "",
             [] {
               showTexts();
               return Result::Stay;
             },
             nullptr},
-           {"B\xC3\xBC" "cher", "",
+           {L("B\xC3\xBC" "cher", "Books"), "",
             [] {
               showBooks();
               return Result::Stay;
             },
             nullptr},
-           {"Text umbenennen", "",
+           {L("Text umbenennen", "Rename text"), "",
             [] {
               editor::save();
               int id = library::currentTextId();
-              ask("Text umbenennen", {"Neuer Titel, dann Enter."}, library::text(id)->title,
+              ask(L("Text umbenennen", "Rename text"), {L("Neuer Titel, dann Enter.", "New title, then Enter.")}, library::text(id)->title,
                   [id](const std::string &v) {
                     library::renameText(id, v);
                     return Result::Close;
@@ -247,35 +255,41 @@ static void showMain() {
               return Result::Stay;
             },
             nullptr},
-           {"Hermes-Ablage", hermesHint,
+           {L("Hermes-Ablage", "Online library"), hermesHint,
             [] {
               showHermes();
               return Result::Stay;
             },
             nullptr},
-           {"WLAN", wifi,
+           {L("WLAN", "Wi-Fi"), wifi,
             [] {
               showWifi();
               return Result::Stay;
             },
             nullptr},
-           {"Bildschirm auffrischen", "", [] { return Result::FullRefresh; }, nullptr},
-           {"Software", ota::available().empty() ? ota::version() : "Update bereit",
+           {L("Bildschirm auffrischen", "Refresh the screen"), "", [] { return Result::FullRefresh; }, nullptr},
+           {L("Sprache und Tastatur", "Language and keyboard"), L("Deutsch", "English"),
+            [] {
+              showLanguage(false);
+              return Result::Stay;
+            },
+            nullptr},
+           {"Software", ota::available().empty() ? ota::version() : L("Update bereit", "Update ready"),
             [] {
               showSoftware();
               return Result::Stay;
             },
             nullptr},
-           {"Vorf\xC3\xBChrmodus", "", [] { return Result::Demo; }, nullptr},
+           {L("Vorf\xC3\xBChrmodus", "Demo mode"), "", [] { return Result::Demo; }, nullptr},
   };
   // Boards with a microphone: Diktieren, before Software (the last two entries).
   if (dictation::supported())
-    its.insert(its.end() - 2, {"Diktieren", dictation::enabled() ? "an" : "aus", [] {
+    its.insert(its.end() - 2, {L("Diktieren", "Dictation"), dictation::enabled() ? L("an", "on") : L("aus", "off"), [] {
                                  showDictation();
                                  return Result::Stay;
                                },
                                nullptr});
-  list("Men\xC3\xBC", {}, its, nullptr);
+  list(L("Men\xC3\xBC", "Menu"), {}, its, nullptr);
 }
 
 static void showTexts() {
@@ -284,8 +298,9 @@ static void showTexts() {
   std::vector<Item> its;
   for (library::Text *t : library::textsOf(bookId)) {
     int id = t->id;
-    std::string hint = std::to_string(t->words) + (t->words == 1 ? " Wort" : " W\xC3\xB6rter");
-    if (id == library::currentTextId()) hint = "offen  \xC2\xB7  " + hint;
+    std::string hint = std::to_string(t->words) +
+                       (t->words == 1 ? L(" Wort", " word") : L(" W\xC3\xB6rter", " words"));
+    if (id == library::currentTextId()) hint = L("offen  \xC2\xB7  ", "open  \xC2\xB7  ") + hint;
     its.push_back({t->title, hint,
                    [id] {
                      library::setCurrentText(id);
@@ -293,10 +308,11 @@ static void showTexts() {
                    },
                    [id] {
                      std::string name = library::text(id)->title;
-                     message("Text l\xC3\xB6schen?",
-                             {"\xE2\x80\x9E" + name + "\xE2\x80\x9C wird vom Ger\xC3\xA4t gel\xC3\xB6scht.",
-                              "In der Hermes-Ablage bleibt er erhalten.", "",
-                              "Enter: l\xC3\xB6schen    Esc: abbrechen"},
+                     message(L("Text l\xC3\xB6schen?", "Delete text?"),
+                             {L("\xE2\x80\x9E", "\xE2\x80\x9C") + name +
+                                  L("\xE2\x80\x9C wird vom Ger\xC3\xA4t gel\xC3\xB6scht.", "\xE2\x80\x9D will be deleted from the device."),
+                              L("In der Hermes-Ablage bleibt er erhalten.", "It stays in the online library."), "",
+                              L("Enter: l\xC3\xB6schen    Esc: abbrechen", "Enter: delete    Esc: cancel")},
                              showTexts);
                      // Enter on this message confirms; see handleKey.
                      submit = [id](const std::string &) {
@@ -313,8 +329,8 @@ static void showTexts() {
                      };
                    }});
   }
-  its.push_back({"Neuer Text", "", [bookId] { return openNewText(bookId); }, nullptr});
-  list("Texte in \xE2\x80\x9E" + currentBookTitle() + "\xE2\x80\x9C", {}, its, showMain);
+  its.push_back({L("Neuer Text", "New text"), "", [bookId] { return openNewText(bookId); }, nullptr});
+  list(L("Texte in \xE2\x80\x9E", "Texts in \xE2\x80\x9C") + currentBookTitle() + L("\xE2\x80\x9C", "\xE2\x80\x9D"), {}, its, showMain);
 }
 
 static void showBooks() {
@@ -323,7 +339,7 @@ static void showBooks() {
   for (library::Book &b : library::books()) {
     int id = b.id;
     size_t n = library::textsOf(id).size();
-    std::string hint = std::string(b.hermes() ? "Hermes  \xC2\xB7  " : "") + std::to_string(n) + (n == 1 ? " Text" : " Texte");
+    std::string hint = std::string(b.hermes() ? "Hermes  \xC2\xB7  " : "") + std::to_string(n) + (n == 1 ? " Text" : L(" Texte", " texts"));
     its.push_back({b.title, hint, [id] {
                      auto texts = library::textsOf(id);
                      if (texts.empty()) return openNewText(id);
@@ -332,15 +348,15 @@ static void showBooks() {
                    },
                    nullptr});
   }
-  its.push_back({"Aus Hermes holen \xE2\x80\xA6", "",
+  its.push_back({L("Aus Hermes holen \xE2\x80\xA6", "Get from Hermes \xE2\x80\xA6"), "",
                  [] {
                    showHermesBooks();
                    return Result::Stay;
                  },
                  nullptr});
-  its.push_back({"Neues Buch", "",
+  its.push_back({L("Neues Buch", "New book"), "",
                  [] {
-                   ask("Neues Buch", {"Titel des Buchs, dann Enter."}, "",
+                   ask(L("Neues Buch", "New book"), {L("Titel des Buchs, dann Enter.", "Title of the book, then Enter.")}, "",
                        [](const std::string &v) {
                          if (v.empty()) return Result::Stay;
                          return openNewText(library::createBook(v).id);
@@ -349,27 +365,31 @@ static void showBooks() {
                    return Result::Stay;
                  },
                  nullptr});
-  list("B\xC3\xBC" "cher", {}, its, showMain);
+  list(L("B\xC3\xBC" "cher", "Books"), {}, its, showMain);
 }
 
 static void connectWifi(const std::string &ssid, const std::string &password) {
-  wait("WLAN", "Verbinde mit \xE2\x80\x9E" + ssid + "\xE2\x80\x9C \xE2\x80\xA6", [ssid, password] {
+  wait(L("WLAN", "Wi-Fi"), L("Verbinde mit \xE2\x80\x9E", "Connecting to \xE2\x80\x9C") + ssid + L("\xE2\x80\x9C \xE2\x80\xA6", "\xE2\x80\x9D \xE2\x80\xA6"), [ssid, password] {
     if (net::connect(ssid, password))
-      celebrate("Verbunden", {"Der ZEN-Writer ist jetzt mit \xE2\x80\x9E" + ssid + "\xE2\x80\x9C im Netz."}, showMain);
+      celebrate(L("Verbunden", "Connected"),
+                {L("Der ZEN-Writer ist jetzt mit \xE2\x80\x9E", "The ZEN-Writer is now online via \xE2\x80\x9C") + ssid +
+                 L("\xE2\x80\x9C im Netz.", "\xE2\x80\x9D.")},
+                showMain);
     else
-      message("WLAN",
-              {"Verbindung fehlgeschlagen.", "Stimmt das Passwort? Ist das Netz in Reichweite?"},
+      message(L("WLAN", "Wi-Fi"),
+              {L("Verbindung fehlgeschlagen.", "Could not connect."),
+               L("Stimmt das Passwort? Ist das Netz in Reichweite?", "Is the password right? Is the network in range?")},
               showWifi);
   });
 }
 
 static void showWifi() {
-  wait("WLAN", "Suche Netze \xE2\x80\xA6", [] {
+  wait(L("WLAN", "Wi-Fi"), L("Suche Netze \xE2\x80\xA6", "Looking for networks \xE2\x80\xA6"), [] {
     std::vector<Item> its;
     for (const net::Network &n : net::scan()) {
       std::string ssid = n.ssid;
-      const char *strength = n.rssi > -60 ? "stark" : n.rssi > -75 ? "mittel" : "schwach";
-      std::string hint = std::string(strength) + (n.open ? "  \xC2\xB7  offen" : "");
+      const char *strength = n.rssi > -60 ? L("stark", "strong") : n.rssi > -75 ? L("mittel", "medium") : L("schwach", "weak");
+      std::string hint = std::string(strength) + (n.open ? L("  \xC2\xB7  offen", "  \xC2\xB7  open") : "");
       bool open = n.open;
       its.push_back({ssid, hint,
                      [ssid, open] {
@@ -377,7 +397,8 @@ static void showWifi() {
                          connectWifi(ssid, "");
                          return Result::Stay;
                        }
-                       ask("WLAN-Passwort", {"F\xC3\xBCr \xE2\x80\x9E" + ssid + "\xE2\x80\x9C, dann Enter."}, "",
+                       ask(L("WLAN-Passwort", "Wi-Fi password"),
+                           {L("F\xC3\xBCr \xE2\x80\x9E", "For \xE2\x80\x9C") + ssid + L("\xE2\x80\x9C, dann Enter.", "\xE2\x80\x9D, then Enter.")}, "",
                            [ssid](const std::string &v) {
                              connectWifi(ssid, v);
                              return Result::Stay;
@@ -388,36 +409,41 @@ static void showWifi() {
                      nullptr});
     }
     std::vector<std::string> lines;
-    if (net::online()) lines.push_back("Verbunden mit \xE2\x80\x9E" + net::ssid() + "\xE2\x80\x9C.");
-    if (its.empty()) lines.push_back("Keine Netze gefunden.");
-    list("WLAN", lines, its, showMain);
+    if (net::online())
+      lines.push_back(L("Verbunden mit \xE2\x80\x9E", "Connected to \xE2\x80\x9C") + net::ssid() + L("\xE2\x80\x9C.", "\xE2\x80\x9D."));
+    if (its.empty()) lines.push_back(L("Keine Netze gefunden.", "No networks found."));
+    list(L("WLAN", "Wi-Fi"), lines, its, showMain);
   });
 }
 
 static void enterCode() {
-  ask("Mit Hermes verbinden",
-      {"Auf hermes3000.ai/zen-writer: \xE2\x80\x9EZEN-Writer verbinden\xE2\x80\x9C klicken",
-       "und den angezeigten Code hier eintippen, dann Enter."},
+  ask(L("Mit Hermes verbinden", "Connect the online library"),
+      {L("Auf hermes3000.ai/zen-writer: \xE2\x80\x9EZEN-Writer verbinden\xE2\x80\x9C klicken",
+         "At hermes3000.ai/zen-writer click \xE2\x80\x9C" "Connect ZEN-Writer\xE2\x80\x9D"),
+       L("und den angezeigten Code hier eintippen, dann Enter.", "and type the code shown there, then Enter.")},
       "",
       [](const std::string &v) {
         std::string code = v;
-        wait("Mit Hermes verbinden", "Pr\xC3\xBC" "fe den Code \xE2\x80\xA6", [code] {
+        wait(L("Mit Hermes verbinden", "Connect the online library"), L("Pr\xC3\xBC" "fe den Code \xE2\x80\xA6", "Checking the code \xE2\x80\xA6"), [code] {
           switch (hermes::pair(code)) {
             case hermes::PairResult::Ok:
-              celebrate("Willkommen in der Ablage", {"Verbunden mit " + hermes::email() + ".",
-                                    "Deine Texte sind ab jetzt in guten H\xC3\xA4nden."},
+              celebrate(L("Willkommen in der Ablage", "Welcome to the library"),
+                        {L("Verbunden mit ", "Connected with ") + hermes::email() + ".",
+                         L("Deine Texte sind ab jetzt in guten H\xC3\xA4nden.", "Your texts are in good hands now.")},
                       showMain);
               break;
             case hermes::PairResult::InvalidCode:
-              message("Code ung\xC3\xBCltig", {"Der Code ist abgelaufen oder falsch.",
-                                               "Erzeuge im Browser einen neuen."},
+              message(L("Code ung\xC3\xBCltig", "Invalid code"),
+                      {L("Der Code ist abgelaufen oder falsch.", "The code has expired or is wrong."),
+                       L("Erzeuge im Browser einen neuen.", "Create a new one in the browser.")},
                       enterCode);
               break;
             case hermes::PairResult::Offline:
-              message("Keine Verbindung", {"Bitte zuerst das WLAN einrichten."}, showMain);
+              message(L("Keine Verbindung", "No connection"), {L("Bitte zuerst das WLAN einrichten.", "Please set up Wi-Fi first.")}, showMain);
               break;
             default:
-              message("Fehler", {"Das hat nicht geklappt. Bitte sp\xC3\xA4ter noch einmal versuchen."},
+              message(L("Fehler", "Error"),
+                      {L("Das hat nicht geklappt. Bitte sp\xC3\xA4ter noch einmal versuchen.", "That did not work. Please try again later.")},
                       showHermes);
           }
         });
@@ -428,8 +454,8 @@ static void enterCode() {
 
 static void showHermes() {
   if (!net::online()) {
-    list("Hermes-Ablage", {"Daf\xC3\xBCr braucht der ZEN-Writer WLAN."},
-         {{"WLAN einrichten", "",
+    list(L("Hermes-Ablage", "Online library"), {L("Daf\xC3\xBCr braucht der ZEN-Writer WLAN.", "For this the ZEN-Writer needs Wi-Fi.")},
+         {{L("WLAN einrichten", "Set up Wi-Fi"), "",
            [] {
              showWifi();
              return Result::Stay;
@@ -439,10 +465,11 @@ static void showHermes() {
     return;
   }
   if (!hermes::paired()) {
-    list("Hermes-Ablage",
-         {"Deine Texte und B\xC3\xBC" "cher werden dort gesichert, und du kannst sie",
-          "lesen und herunterladen: hermes3000.ai/zen-writer"},
-         {{"Code eingeben", "",
+    list(L("Hermes-Ablage", "Online library"),
+         {L("Deine Texte und B\xC3\xBC" "cher werden dort gesichert, und du kannst sie",
+            "Your texts and books are backed up there, and you can read and"),
+          L("lesen und herunterladen: hermes3000.ai/zen-writer", "download them: hermes3000.ai/zen-writer")},
+         {{L("Code eingeben", "Enter code"), "",
            [] {
              enterCode();
              return Result::Stay;
@@ -451,23 +478,23 @@ static void showHermes() {
          showMain);
     return;
   }
-  list("Hermes-Ablage", {"Verbunden mit " + hermes::email() + "  \xC2\xB7  " + cloud::status()},
-       {{"Jetzt abgleichen", "",
+  list(L("Hermes-Ablage", "Online library"), {L("Verbunden mit ", "Connected with ") + hermes::email() + "  \xC2\xB7  " + cloud::status()},
+       {{L("Jetzt abgleichen", "Sync now"), "",
          [] {
            editor::save();
-           wait("Hermes-Ablage", "Gleiche ab \xE2\x80\xA6", [] {
+           wait(L("Hermes-Ablage", "Online library"), L("Gleiche ab \xE2\x80\xA6", "Syncing \xE2\x80\xA6"), [] {
              cloud::Outcome o = cloud::syncAll();
-             message(o.ok ? "Abgeglichen" : "Abgleich unvollst\xC3\xA4ndig", {o.message}, showHermes);
+             message(o.ok ? L("Abgeglichen", "Synced") : L("Abgleich unvollst\xC3\xA4ndig", "Sync incomplete"), {o.message}, showHermes);
            });
            return Result::Stay;
          },
          nullptr},
-        {"Verbindung trennen", "",
+        {L("Verbindung trennen", "Disconnect"), "",
          [] {
-           message("Verbindung trennen?",
-                   {"Der ZEN-Writer sendet dann keine Texte mehr an Hermes.",
-                    "Was schon in der Ablage ist, bleibt dort.", "",
-                    "Enter: trennen    Esc: abbrechen"},
+           message(L("Verbindung trennen?", "Disconnect?"),
+                   {L("Der ZEN-Writer sendet dann keine Texte mehr an Hermes.", "The ZEN-Writer then stops sending texts to the library."),
+                    L("Was schon in der Ablage ist, bleibt dort.", "What is already there stays there."), "",
+                    L("Enter: trennen    Esc: abbrechen", "Enter: disconnect    Esc: cancel")},
                    showHermes);
            submit = [](const std::string &) {
              hermes::unpair();
@@ -483,11 +510,12 @@ static void showHermes() {
 static void installUpdate() {
   editor::save();
   std::string v = ota::available();
-  wait("Software", "Lade Version " + v + " \xE2\x80\xA6", [v] {
+  wait("Software", L("Lade Version ", "Downloading version ") + v + " \xE2\x80\xA6", [v] {
     ota::install([v](int percent) { screens::showUpdateProgress(v, percent); });
     // Only back here if it failed (on success the device restarts).
-    message("Update fehlgeschlagen", {"Die neue Version lie\xC3\x9F sich nicht installieren.",
-                                      "Der ZEN-Writer l\xC3\xA4uft mit der bisherigen weiter."},
+    message(L("Update fehlgeschlagen", "Update failed"),
+            {L("Die neue Version lie\xC3\x9F sich nicht installieren.", "The new version could not be installed."),
+             L("Der ZEN-Writer l\xC3\xA4uft mit der bisherigen weiter.", "The ZEN-Writer keeps running the previous one.")},
             showSoftware);
   });
 }
@@ -496,52 +524,58 @@ static void installUpdate() {
 static void showDictation() {
   bool on = dictation::enabled();
   std::vector<std::string> lines = {
-      "Tippe /diktat und Enter: der ZEN-Writer h\xC3\xB6rt zu, bis du Enter",
-      "dr\xC3\xBC" "ckst. Der Text erscheint Satz f\xC3\xBCr Satz, w\xC3\xA4hrend du sprichst.",
-      "Die Aufnahme geht \xC3\xBC" "ber Hermes zur Spracherkennung an OpenAI.",
-      "Hermes speichert sie nicht. 60 Minuten im Monat.",
+      L("Tippe /diktat und Enter: der ZEN-Writer h\xC3\xB6rt zu, bis du Enter",
+        "Type /dictate and Enter: the ZEN-Writer listens until you press"),
+      L("dr\xC3\xBC" "ckst. Der Text erscheint Satz f\xC3\xBCr Satz, w\xC3\xA4hrend du sprichst.",
+        "Enter. The text appears sentence by sentence while you speak."),
+      L("Die Aufnahme geht \xC3\xBC" "ber Hermes zur Spracherkennung an OpenAI.",
+        "The recording goes through Hermes to OpenAI for transcription."),
+      L("Hermes speichert sie nicht. 60 Minuten im Monat.", "Hermes does not keep it. 60 minutes a month."),
   };
-  std::vector<Item> its = {{on ? "Ausschalten" : "Einschalten", on ? "Diktieren ist an" : "", [on] {
+  std::vector<Item> its = {{on ? L("Ausschalten", "Switch off") : L("Einschalten", "Switch on"), on ? L("Diktieren ist an", "Dictation is on") : "", [on] {
                               dictation::setEnabled(!on);
                               showDictation();
                               return Result::Stay;
                             },
                             nullptr}};
-  list("Diktieren", lines, its, showMain);
+  list(L("Diktieren", "Dictation"), lines, its, showMain);
 }
 
 static void showSoftware() {
   std::vector<std::string> lines = {std::string("ZEN-Writer ") + ota::version() + "  \xC2\xB7  Hermes 3000"};
   std::vector<Item> its;
   if (!ota::available().empty()) {
-    lines.push_back("Version " + ota::available() + " ist verf\xC3\xBC" "gbar.");
-    its.push_back({"Jetzt installieren", "", [] {
+    lines.push_back("Version " + ota::available() + L(" ist verf\xC3\xBC" "gbar.", " is available."));
+    its.push_back({L("Jetzt installieren", "Install now"), "", [] {
                      installUpdate();
                      return Result::Stay;
                    },
                    nullptr});
   }
-  if (!hermes::paired()) lines.push_back("Updates gibt es, sobald der ZEN-Writer mit Hermes verbunden ist.");
+  if (!hermes::paired())
+    lines.push_back(L("Updates gibt es, sobald der ZEN-Writer mit Hermes verbunden ist.",
+                      "Updates arrive once the ZEN-Writer is connected to the online library."));
   // Boards with battery and sensor (reTerminal): one line about the device itself.
   std::string device;
   int battery = peripherals::batteryPercent();
-  if (battery >= 0) device = "Akku " + std::to_string(battery) + " %";
+  if (battery >= 0) device = L("Akku ", "Battery ") + std::to_string(battery) + " %";
   float celsius, humidity;
   if (peripherals::climate(celsius, humidity)) {
     char climate[64];
-    snprintf(climate, sizeof(climate), "%.1f \xC2\xB0" "C, Luftfeuchte %.0f %%", celsius, humidity);
+    snprintf(climate, sizeof(climate), L("%.1f \xC2\xB0" "C, Luftfeuchte %.0f %%", "%.1f \xC2\xB0" "C, humidity %.0f %%"),
+             celsius, humidity);
     std::string c = climate;
     size_t dot = c.find('.');
-    if (dot != std::string::npos && dot < 4) c[dot] = ',';  // German decimal comma
+    if (!lang::en() && dot != std::string::npos && dot < 4) c[dot] = ',';  // German decimal comma
     device += (device.empty() ? "" : "  \xC2\xB7  ") + c;
   }
   if (!device.empty()) lines.push_back(device);
-  its.push_back({"Nach Updates suchen", "", [] {
-                   wait("Software", "Frage Hermes nach Updates \xE2\x80\xA6", [] {
+  its.push_back({L("Nach Updates suchen", "Check for updates"), "", [] {
+                   wait("Software", L("Frage Hermes nach Updates \xE2\x80\xA6", "Checking for updates \xE2\x80\xA6"), [] {
                      if (!ota::check())
-                       message("Software", {"Hermes ist gerade nicht erreichbar."}, showSoftware);
+                       message("Software", {L("Hermes ist gerade nicht erreichbar.", "Hermes cannot be reached right now.")}, showSoftware);
                      else if (ota::available().empty())
-                       message("Software", {"Der ZEN-Writer ist auf dem neuesten Stand."}, showSoftware);
+                       message("Software", {L("Der ZEN-Writer ist auf dem neuesten Stand.", "The ZEN-Writer is up to date.")}, showSoftware);
                      else
                        showSoftware();
                    });
@@ -549,6 +583,44 @@ static void showSoftware() {
                  },
                  nullptr});
   list("Software", lines, its, showMain);
+}
+
+// Language and keyboard layout. On a new device's first start the same list without a
+// way back: the choice comes before anything else is read.
+static void showLanguage(bool firstStart) {
+  auto choose = [firstStart](lang::Lang l) {
+    lang::set(l);  // also the matching layout
+    if (firstStart) return Result::Close;
+    showLanguage(false);
+    return Result::Stay;
+  };
+  const char *chosen = L("gew\xC3\xA4hlt", "selected");
+  bool known = lang::chosen() || !firstStart;
+  std::vector<Item> its = {
+      {"Deutsch", known && !lang::en() ? chosen : "", [choose] { return choose(lang::Lang::De); }, nullptr},
+      {"English", known && lang::en() ? chosen : "", [choose] { return choose(lang::Lang::En); }, nullptr},
+  };
+  if (firstStart) {
+    list("Sprache \xC2\xB7 Language", {}, its, nullptr);
+    return;
+  }
+  bool us = lang::layout() == lang::Layout::Us;
+  its.push_back({L("Tastaturbelegung", "Keyboard layout"), us ? "US (QWERTY)" : L("Deutsch (QWERTZ)", "German (QWERTZ)"),
+                 [us] {
+                   lang::setLayout(us ? lang::Layout::De : lang::Layout::Us);
+                   showLanguage(false);
+                   return Result::Stay;
+                 },
+                 nullptr});
+  list(L("Sprache und Tastatur", "Language and keyboard"),
+       {L("Die Tastaturbelegung folgt der Sprache und l\xC3\xA4sst sich hier umstellen.",
+          "The keyboard layout follows the language and can be changed here.")},
+       its, showMain);
+}
+
+void openLanguage() {
+  submit = nullptr;
+  showLanguage(true);
 }
 
 // ---- Input and drawing -------------------------------------------------------
@@ -660,7 +732,7 @@ static void renderCelebration() {
     draw::centered(FONT_UI, y, line);
     y += 22;
   }
-  draw::centered(FONT_UI, T + 246, "Weiter mit einer beliebigen Taste");
+  draw::centered(FONT_UI, T + 246, L("Weiter mit einer beliebigen Taste", "Press any key to continue"));
 }
 
 static void footer(const char *hint) {
@@ -683,7 +755,7 @@ void render() {
   if (!info.empty()) y += 8;
 
   if (screen == Screen::Message) {
-    if (!pending) footer(submit ? "" : "Weiter mit einer beliebigen Taste");
+    if (!pending) footer(submit ? "" : L("Weiter mit einer beliebigen Taste", "Press any key to continue"));
     return;
   }
   if (screen == Screen::Input) {
@@ -692,7 +764,7 @@ void render() {
     epd::fillRect(MARGIN_X, y + 40, WIDTH, 2, true);
     int x = MARGIN_X + 10 + text::drawString(FONT_TEXT, MARGIN_X + 10, y + 7, input.c_str());
     epd::fillRect(x + 1, y + 9, 2, FONT_TEXT.height - 1, true);
-    footer("Enter: \xC3\xBC" "bernehmen    Esc: zur\xC3\xBC" "ck");
+    footer(L("Enter: \xC3\xBC" "bernehmen    Esc: zur\xC3\xBC" "ck", "Enter: confirm    Esc: back"));
     return;
   }
   int rows = visibleRows();
@@ -710,8 +782,10 @@ void render() {
   if (scrollTop + rows < (int)items.size())
     text::drawString(FONT_UI, MARGIN_X + WIDTH - 40, y + rows * ROW_PITCH - 6, "\xE2\x80\xA6");
   bool canDelete = items[selected].remove != nullptr;
-  footer(canDelete ? "Pfeiltasten: w\xC3\xA4hlen    Enter: \xC3\xB6" "ffnen    Entf: l\xC3\xB6schen    Esc: zur\xC3\xBC" "ck"
-                   : "Pfeiltasten: w\xC3\xA4hlen    Enter: \xC3\xB6" "ffnen    Esc: zur\xC3\xBC" "ck");
+  footer(canDelete ? L("Pfeiltasten: w\xC3\xA4hlen    Enter: \xC3\xB6" "ffnen    Entf: l\xC3\xB6schen    Esc: zur\xC3\xBC" "ck",
+                       "Arrows: choose    Enter: open    Del: delete    Esc: back")
+                   : L("Pfeiltasten: w\xC3\xA4hlen    Enter: \xC3\xB6" "ffnen    Esc: zur\xC3\xBC" "ck",
+                       "Arrows: choose    Enter: open    Esc: back"));
 }
 
 }  // namespace menu

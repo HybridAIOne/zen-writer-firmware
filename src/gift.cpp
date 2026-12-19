@@ -1,4 +1,5 @@
 #include "gift.h"
+#include "lang.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <string>
@@ -126,7 +127,7 @@ void render() {
   int x0 = imgW ? margin + imgW + margin : margin * 3;
   int colW = epd::WIDTH - x0 - margin * (imgW ? 1 : 3);
   int cx = x0 + colW / 2;
-  const char *hint = "Weiter mit einer beliebigen Taste";
+  const char *hint = L("Weiter mit einer beliebigen Taste", "Press any key to continue");
 
   // The typewriter face if the text fits, the smaller UI face otherwise.
   const Font *font = &FONT_TEXT;

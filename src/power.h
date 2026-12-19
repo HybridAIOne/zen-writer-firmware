@@ -7,6 +7,7 @@
 
 namespace power {
 
+void begin();            // first thing in setup(): holds the power latch where a board has one
 bool autoSleep();        // this board sleeps after a pause
 bool wokeFromSleep();    // this start is a wake-up from deep sleep
 [[noreturn]] void deepSleep();  // waits until no button is held, then sleeps
